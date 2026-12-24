@@ -1,6 +1,7 @@
 """Figures listed in an answer, for the chart under it: any label against any one unit.
 
-Only list items and table rows of the form "label: value" count (or lines that start with a year),
+List items and table rows of the form "label: value" count (also lines that start with a year, and
+three or more plain lines that are only "label: amount unit"),
 such as "* 2027: ₹320 - ₹555 (base ₹445)", "- Pune: 31 °C" or "| Rice | 2 kg |". Nothing is
 estimated: a line that can't be read is left out. The unit with the most labels is charted; with
 fewer than two labels there is no chart."""
@@ -18,7 +19,7 @@ _SUFFIX = (r"(?:%|°[CF]|(?:crore|lakh|million|billion|trillion|km/h|mph|kcal|ca
 _AMOUNT = rf"(?P<p>{_PREFIX})?\s*(?P<n>-?\d[\d,]*(?:\.\d+)?)(?![\d,.]*\d)(?:\s*(?P<s>{_SUFFIX}))?"
 _NUMBER = r"-?\d[\d,]*(?:\.\d+)?"
 _RANGE = re.compile(rf"(?:{_PREFIX})?\s*(?P<a>{_NUMBER})\s*(?:{_SUFFIX})?\s*(?:-|–|—|\bto\b)\s*"
-                    rf"(?:{_PREFIX})?\s*(?P<b>{_NUMBER})", re.IGNORECASE)
+                    rf"(?:{_PREFIX})?\s*(?P<b>{_NUMBER})(?:\s*(?P<s>{_SUFFIX}))?", re.IGNORECASE)
 
 
 def _named(words: str) -> re.Pattern:
@@ -31,13 +32,20 @@ _NAMED = {"base": _named("base|average|median"), "low": _named("min(?:imum)?|low
           "high": _named("max(?:imum)?|high")}
 
 
+# A plain line that is nothing but "label: amount with a unit", such as "Idli: 120 kcal" or
+# "Rent: ₹9,000 (approx.)". Three or more of them count like list items.
+_PLAIN = re.compile(rf"^\s*\**[^:|]{{1,50}}?\**\s*:\**\s*(?:{_PREFIX}\s*{_NUMBER}(?:\s*(?:-|–|—|to)\s*(?:{_PREFIX})?\s*{_NUMBER})?(?:\s*{_SUFFIX})?"
+                    rf"|{_NUMBER}(?:\s*(?:-|–|—|to)\s*{_NUMBER})?\s*{_SUFFIX})"
+                    r"\s*(?:\([^)]*\))?[.,;]?\s*$", re.IGNORECASE)
+
+
 def _value(text: str) -> float:
     return float(text.replace(",", ""))
 
 
-def _unit(found: re.Match) -> tuple[str, str]:
+def _unit(found: re.Match, spread: re.Match | None) -> tuple[str, str]:
     """(before the number, after it)."""
-    prefix, suffix = found.group("p") or "", found.group("s") or ""
+    prefix, suffix = found.group("p") or "", found.group("s") or (spread.group("s") if spread else "") or ""
     if prefix.lower().startswith(("rs", "inr")):
         prefix = "₹"
     suffix = {"hrs": "hours", "mins": "minutes"}.get(suffix, suffix)
@@ -61,12 +69,15 @@ def chart_data(content: str) -> dict | None:
     """{"prefix", "suffix", "points": [{"label", "low", "high", "base"}]} or None. Lines with the
     same label fill in what the earlier ones didn't give; labels that are all years are sorted."""
     units: dict[tuple[str, str], dict[str, dict]] = {}
-    for line in content.splitlines():
+    lines = content.splitlines()
+    plain = sum(bool(_PLAIN.match(_CITATION.sub("", line))) for line in lines) >= 3
+    for line in lines:
         found = _LINE.match(_CITATION.sub("", line))
         if not found:
             continue
         label, rest = found.group("label").strip(" *"), found.group("rest")
-        if not label or not (_ITEM.match(line) or re.match(r"(?:FY\s?)?20\d\d\b", label)):
+        listed = _ITEM.match(line) or re.match(r"(?:FY\s?)?20\d\d\b", label)
+        if not label or not (listed or plain and _PLAIN.match(_CITATION.sub("", line))):
             continue
         amount = _amount(rest)
         if not amount:
@@ -78,7 +89,7 @@ def chart_data(content: str) -> dict | None:
             values = {"low": low, "high": high, **{k: v for k, v in values.items() if k == "base"}}
         elif not values:
             values = {"base": _value(amount.group("n"))}
-        point = units.setdefault(_unit(amount), {}).setdefault(
+        point = units.setdefault(_unit(amount, spread), {}).setdefault(
             label, {"label": label, "low": None, "high": None, "base": None})
         for key, value in values.items():
             if point[key] is None:

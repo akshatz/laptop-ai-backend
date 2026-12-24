@@ -71,3 +71,29 @@ async def test_answers_carry_the_chart_and_questions_do_not(client, signed_in, c
     assert [p["label"] for p in sent["chart"]["points"]] == ["2027", "2028", "2029"]
     question, answer = (await client.get(f"/chats/{chat_id}/messages")).json()
     assert question["chart"] is None and answer["chart"] == sent["chart"]
+
+
+def test_plain_lines_without_bullets(client):
+    from answer_chart import chart_data
+
+    # As the model answered on 2026-12-24.
+    data = chart_data("""Here is a pie chart representation:
+
+Chana Masala Paratha: 550 kcal
+Idli with Sambar and Chutney: 350 kcal
+Poha with Almonds and Coconut: 420 kcal
+Rava Idli: 240 kcal
+Vada Pav: 520 kcal
+
+Please note that these values are approximate.""")
+    assert data["suffix"] == "kcal" and [p["base"] for p in data["points"]] == [550, 350, 420, 240, 520]
+
+
+@pytest.mark.parametrize("bullet", ["", "* "])
+def test_ranges_keep_their_unit(client, bullet):
+    from answer_chart import chart_data
+
+    dishes = [("Idli", 150, 200), ("Dosa", 200, 250), ("Poha", 250, 300)]
+    data = chart_data("\n".join(f"{bullet}{name}: {low}-{high} kcal" for name, low, high in dishes))
+    assert data["suffix"] == "kcal"
+    assert _points(data) == [(name, low, high, None) for name, low, high in dishes]
