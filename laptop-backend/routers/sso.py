@@ -20,7 +20,7 @@ import db
 from db import get_db
 from models import UserModel
 from routers.auth import pwd_context
-from schemas import UserResponse
+from schemas import SignedInUser
 from sessions import (
     SESSION_COOKIE, SESSION_MAX_AGE, STATE_COOKIE, STATE_MAX_AGE, current_user, sign, unsign,
     end_session, start_session,
@@ -49,6 +49,26 @@ CALLBACK_PATH = "/api/auth/callback"
 FOLLOW_OPEN_WEBUI_SESSION = os.environ.get("FOLLOW_OPEN_WEBUI_SESSION", "true").lower() not in ("false", "0", "no")
 OPEN_WEBUI_INTERNAL_URL = os.environ.get("OPEN_WEBUI_INTERNAL_URL", "http://open-webui:8080").rstrip("/")
 OPEN_WEBUI_COOKIE = "token"
+
+
+def _minutes(value: str | None, default: int = 180) -> int:
+    """A whole number of minutes, 0 or more; anything else is the default, so a typo doesn't turn
+    the sign-out off."""
+    try:
+        minutes = int((value or "").strip())
+    except ValueError:
+        return default
+    return minutes if minutes >= 0 else default
+
+
+# laptop-frontend signs non-admins out after this long without activity (0 = never).
+IDLE_SIGNOUT_MINUTES = _minutes(os.environ.get("IDLE_SIGNOUT_MINUTES"))
+
+
+def _signed_in(user: UserModel) -> SignedInUser:
+    return SignedInUser.model_validate(user).model_copy(update={
+        "idle_signout_minutes": 0 if user.role == "admin" else IDLE_SIGNOUT_MINUTES,
+    })
 _owui_cache: dict[str, tuple[float, dict | None]] = {}
 OWUI_CACHE_SECONDS = 60
 
@@ -183,7 +203,7 @@ async def callback(request: Request, code: str = "", state: str = "", error: str
     return response
 
 
-@router.get("/me", response_model=UserResponse)
+@router.get("/me", response_model=SignedInUser)
 async def me(request: Request, response: Response, db: AsyncSession = Depends(get_db)):
     """The signed-in user. Follows Open WebUI's session (see FOLLOW_OPEN_WEBUI_SESSION): when the
     browser is signed in to Open WebUI as someone else, or this app has no session, this app's
@@ -199,19 +219,23 @@ async def me(request: Request, response: Response, db: AsyncSession = Depends(ge
             await end_session(db, request.cookies.get(SESSION_COOKIE))
             cookie = await start_session(db, followed.id, request.headers.get("user-agent"))
             _set_cookie(response, request, SESSION_COOKIE, cookie, SESSION_MAX_AGE)
-            return followed
+            return _signed_in(followed)
     if user is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Not signed in.")
-    return user
+    return _signed_in(user)
 
 
 @router.post("/logout")
-async def logout(request: Request, db: AsyncSession = Depends(get_db)):
+async def logout(request: Request, idle: bool = False, db: AsyncSession = Depends(get_db)):
     """Ends this app's session (user_sessions.ended_at). authentik's own session is ended by the browser visiting
-    `authentik_logout_url`, otherwise the next sign-in goes straight through."""
+    `authentik_logout_url`, otherwise the next sign-in goes straight through.
+    `idle` (signed out for inactivity) also drops Open WebUI's sign-in cookie, or /auth/me would
+    follow it and sign the unattended browser straight back in."""
     response = ORJSONResponse({
         "authentik_logout_url": f"{AUTHENTIK_PUBLIC_URL}/flows/-/default/invalidation/" if AUTHENTIK_PUBLIC_URL else None,
     })
     await end_session(db, request.cookies.get(SESSION_COOKIE))
     response.delete_cookie(SESSION_COOKIE, path="/")
+    if idle:
+        response.delete_cookie(OPEN_WEBUI_COOKIE, path="/")
     return response

@@ -11,6 +11,8 @@ export interface User {
   name: string;
   // "admin" sees everyone's documents and feedback.
   role?: string;
+  // Minutes without activity before sign-out; 0 = never.
+  idle_signout_minutes?: number;
 }
 
 export interface Chat {
@@ -194,7 +196,9 @@ async function stream(path: string, body: unknown, onToken: (text: string) => vo
 
 export const api = {
   me: () => request<User>('/auth/me'),
-  logout: () => request<{ authentik_logout_url: string | null }>('/auth/logout', undefined, 'POST'),
+  // `idle`: signed out for inactivity, which also drops Open WebUI's sign-in cookie.
+  logout: (idle = false) =>
+    request<{ authentik_logout_url: string | null }>(`/auth/logout${idle ? '?idle=true' : ''}`, undefined, 'POST'),
   models: () => request<{ default: string; models: string[]; max_questions_per_chat?: number; max_regenerations?: number }>('/models'),
   chats: () => request<Chat[]>('/chats'),
   createChat: (model_id: string) => request<Chat>('/chats', { model_id }),

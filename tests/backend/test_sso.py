@@ -1,5 +1,7 @@
 from urllib.parse import parse_qs, urlparse
 
+import uuid
+
 import pytest
 
 import sessions
@@ -159,3 +161,31 @@ async def test_open_webui_user_is_checked_by_open_webui(monkeypatch):
     assert await sso._open_webui_user("t-pending") is None  # pending accounts aren't followed
     assert seen == ["Bearer abc", "Bearer t-pending"]
     assert await sso._open_webui_user(None) is None
+
+
+@pytest.mark.parametrize("query, dropped", [("", False), ("?idle=true", True)])
+async def test_idle_logout_also_drops_the_open_webui_cookie(client, signed_in, query, dropped):
+    response = await client.post(f"/auth/logout{query}")
+    cleared = [c.split("=")[0] for c in response.headers.get_list("set-cookie")]
+    assert ("token" in cleared) is dropped
+
+
+@pytest.mark.parametrize("value, minutes", [
+    (None, 180), ("", 180), ("2", 2), ("0", 0), ("-5", 180), ("soon", 180),
+])
+def test_idle_minutes_setting(client, value, minutes):
+    from routers import sso
+
+    assert sso._minutes(value) == minutes
+
+
+async def test_me_says_when_to_sign_out_and_never_for_admins(client, signed_in, session_maker, monkeypatch):
+    import models
+    from routers import sso
+
+    monkeypatch.setattr(sso, "IDLE_SIGNOUT_MINUTES", 2)
+    assert (await client.get("/auth/me")).json()["idle_signout_minutes"] == 2
+    async with session_maker() as session:
+        (await session.get(models.UserModel, uuid.UUID(signed_in))).role = "admin"
+        await session.commit()
+    assert (await client.get("/auth/me")).json()["idle_signout_minutes"] == 0

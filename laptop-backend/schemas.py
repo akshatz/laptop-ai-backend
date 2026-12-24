@@ -27,6 +27,10 @@ class UserResponse(BaseModel):
     class Config:
         from_attributes = True
 
+class SignedInUser(UserResponse):
+    """/auth/me. 0 = this person is never signed out for inactivity."""
+    idle_signout_minutes: int = 0
+
 class EmailVerifyRequest(BaseModel):
     token: str
 
