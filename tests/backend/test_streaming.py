@@ -39,7 +39,8 @@ async def _stop_while_answering(client, chat_id, request):
 
 async def test_answer_arrives_in_pieces_and_is_stored(client, chat_id, chain, vector_store):
     events = _events(await _ask(client, chat_id))
-    assert [e["text"] for e in events[:-1]] == ["Test ", "reply"]
+    assert [e["type"] for e in events] == ["status", "status", "token", "token", "done"]
+    assert [e["text"] for e in events if e["type"] == "token"] == ["Test ", "reply"]
     assert events[-1]["type"] == "done"
     assert events[-1]["message"]["content"] == "Test reply"
     assert [m["content"] for m in await _messages(client, chat_id)] == ["Hi", "Test reply"]
@@ -95,3 +96,11 @@ async def test_web_decision_gets_the_previous_question(client, chat_id, chain, v
     for question in ("Tell me about BEL", "Is it not in defence?"):
         await client.post(f"/chats/{chat_id}/messages", json={"content": question})
     assert web.previous == [None, "Tell me about BEL"]
+
+
+async def test_web_answers_report_their_steps(client, chat_id, chain, vector_store, web):
+    web.needed, web.results = True, [{"title": "T", "url": "https://x", "content": "c", "published": None}]
+    events = _events(await _ask(client, chat_id))
+    assert [e["text"] for e in events if e["type"] == "status"] == [
+        "Checking your documents…", "Searching the web and reading pages…",
+        "Reading 1 web sources and writing the answer…"]

@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { copyText } from '../copy';
+import AnswerChartView from './AnswerChartView';
 import DocumentsView, { MAX_BYTES, MAX_FILES } from './DocumentsView';
 import FeedbackView from './FeedbackView';
 import LibraryView from './LibraryView';
@@ -31,7 +32,7 @@ interface Props {
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('') || '?';
 
 type View = 'chat' | 'documents' | 'library' | 'versions' | 'feedback' | 'sessions' | 'trash';
-type Shown = Pick<Message, 'role' | 'content' | 'web_searched' | 'web_sources'> & Partial<Pick<Message, 'id' | 'feedback' | 'regenerations' | 'created_at' | 'earlier_versions'>>;
+type Shown = Pick<Message, 'role' | 'content' | 'web_searched' | 'web_sources' | 'chart'> & Partial<Pick<Message, 'id' | 'feedback' | 'regenerations' | 'created_at' | 'earlier_versions'>>;
 
 // The open screen and chat live in the URL hash (#/chat/<id>, #/documents, #/library, #/versions,
 // #/feedback, #/sessions; empty = Home), so a reload, Back/Forward or a copied link keeps them.
@@ -117,6 +118,10 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
   // The answer as far as it has arrived, and the chat it belongs to.
   const [streamed, setStreamed] = useState<{ chatId: string; text: string } | null>(null);
   const partial = streamed && streamed.chatId === chat?.id ? streamed.text : '';
+  // The step laptop-backend is on, shown until the answer's text starts.
+  const [progress, setProgress] = useState<{ chatId: string; text: string } | null>(null);
+  const step = progress && progress.chatId === chat?.id ? progress.text : '';
+  const report = (chatId: string) => (text: string) => setProgress({ chatId, text });
   const receive = (chatId: string) => (text: string) =>
     setStreamed(s => ({ chatId, text: (s?.chatId === chatId ? s.text : '') + text }));
   // Index of the message just copied, for a short "Copied" confirmation.
@@ -352,7 +357,7 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
     }
     try {
       const switched = withTag(target.model_id) !== model ? model : undefined;
-      const reply = await api.send(target.id, content, switched, receive(target.id));
+      const reply = await api.send(target.id, content, switched, receive(target.id), report(target.id));
       if (switched) {
         const updated = { ...target, model_id: switched };
         setChat(c => (c && c.id === target.id ? { ...c, model_id: switched } : c));
@@ -363,6 +368,7 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
       fail('Failed to send message: ', err);
     } finally {
       setStreamed(null);
+      setProgress(null);
       setSending(false);
     }
   }
@@ -387,13 +393,14 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
     setSending(true);
     setRegenerating(m.id);
     try {
-      const reply = await api.regenerate(chat.id, m.id, receive(chat.id));
+      const reply = await api.regenerate(chat.id, m.id, receive(chat.id), report(chat.id));
       setMessages(ms => ms.map(x => (x.id === m.id ? reply : x)));
       setVersionShown(v => { const { [m.id!]: _, ...rest } = v; return rest; });
     } catch (err) {
       fail('Could not regenerate the answer: ', err);
     } finally {
       setStreamed(null);
+      setProgress(null);
       setRegenerating(null);
       setSending(false);
     }
@@ -581,6 +588,8 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
                   )}
                   <div data-index={i} className={'msg ' + m.role + (m.id && m.id === regenerating && !partial ? ' regenerating' : '') + (latest ? '' : ' earlier')}>
                     <div className="bubble">{m.id && m.id === regenerating && partial ? partial : shown.content}</div>
+                    {latest && m.chart && !(m.id === regenerating && partial) && <AnswerChartView chart={m.chart} />}
+                    {m.id && m.id === regenerating && !partial && step && <div className="sources">{step}</div>}
                     {m.role === 'user' && (
                       <div className="msg-actions">
                         <button type="button" className="copy" onClick={() => copyMessage(m, i)}
@@ -639,7 +648,7 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
                   </Fragment>
                   );
                 })}
-                {busy && !regenerating && <div className="msg assistant"><div className={'bubble' + (partial ? '' : ' typing')}>{partial || (waiting ? 'Still answering…' : 'Thinking…')}</div></div>}
+                {busy && !regenerating && <div className="msg assistant"><div className={'bubble' + (partial ? '' : ' typing')}>{partial || (waiting ? 'Still answering…' : step || 'Thinking…')}</div></div>}
                 <div ref={endRef} />
                 {anchor !== null && <div aria-hidden="true" style={{ height: spacer }} />}
               </div>

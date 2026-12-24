@@ -2,7 +2,9 @@ import os
 import uuid
 from datetime import datetime
 from typing import List, Literal, Optional
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, computed_field
+
+from answer_chart import chart_data
 
 DEFAULT_CHAT_MODEL = os.environ.get("DEFAULT_CHAT_MODEL", "llama3.2")
 MAX_DOCUMENTS_PER_INGEST = 5
@@ -120,6 +122,17 @@ class AnswerVersion(BaseModel):
     feedback: Optional[int] = None
     created_at: datetime
 
+class ChartPoint(BaseModel):
+    label: str
+    low: Optional[float] = None
+    high: Optional[float] = None
+    base: Optional[float] = None
+
+class AnswerChart(BaseModel):
+    prefix: str = ""
+    suffix: str = ""
+    points: List[ChartPoint]
+
 class MessageResponse(BaseModel):
     id: uuid.UUID
     chat_id: uuid.UUID
@@ -134,6 +147,13 @@ class MessageResponse(BaseModel):
     # Only on the answer POST /chats/{id}/messages returns; not stored.
     web_searched: bool = False
     web_sources: List[WebSource] = []
+
+    # Read from the text each time (answer_chart.py), so nothing extra is stored.
+    @computed_field
+    @property
+    def chart(self) -> Optional[AnswerChart]:
+        found = chart_data(self.content) if self.role == "assistant" else None
+        return AnswerChart(**found) if found else None
 
     class Config:
         from_attributes = True

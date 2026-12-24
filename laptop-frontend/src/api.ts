@@ -25,12 +25,21 @@ export interface WebSource {
   url: string;
 }
 
+// Figures laptop-backend read from an answer's text: labels against one unit.
+export interface AnswerChart {
+  prefix: string;
+  suffix: string;
+  points: { label: string; low: number | null; high: number | null; base: number | null }[];
+}
+
 export interface Message {
   id: string;
   role: string;
   content: string;
   web_searched?: boolean;
   web_sources?: WebSource[];
+  // Answers only, when they list prices for two or more years.
+  chart?: AnswerChart | null;
   // Answers only: 1 = like, -1 = dislike, null = not rated.
   feedback?: Feedback;
   // Answers only: how often this answer was regenerated.
@@ -156,7 +165,8 @@ async function request<T>(path: string, body?: unknown, method = body === undefi
 
 // An answer as it's written (laptop-backend's `?stream=true`): one JSON event per line, `token`
 // pieces for onToken, then the stored message.
-async function stream(path: string, body: unknown, onToken: (text: string) => void): Promise<Message> {
+async function stream(path: string, body: unknown, onToken: (text: string) => void,
+  onStatus: (text: string) => void): Promise<Message> {
   const res = await fetch(BASE + path + '?stream=true', {
     method: 'POST',
     headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
@@ -173,6 +183,7 @@ async function stream(path: string, body: unknown, onToken: (text: string) => vo
     for (const line of lines) {
       const event = JSON.parse(line);
       if (event.type === 'token') onToken(event.text);
+      else if (event.type === 'status') onStatus(event.text);
       else if (event.type === 'done') return event.message as Message;
       else throw new Error(event.detail);
     }
@@ -206,12 +217,14 @@ export const api = {
   // Your own documents; `all`: everyone's (documents are visible to every signed-in user).
   documents: (all = false) => request<ChatDocument[]>(all ? '/documents?all=true' : '/documents'),
   // `model`: the chat switches to it (laptop-backend checks it's installed).
-  send: (chatId: string, content: string, model: string | undefined, onToken: (text: string) => void) =>
-    stream(`/chats/${chatId}/messages`, model ? { content, model } : { content }, onToken),
+  send: (chatId: string, content: string, model: string | undefined, onToken: (text: string) => void,
+    onStatus: (text: string) => void) =>
+    stream(`/chats/${chatId}/messages`, model ? { content, model } : { content }, onToken, onStatus),
   stop: (chatId: string) => request<void>(`/chats/${chatId}/stop`, undefined, 'POST'),
   feedback: (days: number) => request<FeedbackDashboard>(`/feedback?days=${days}`),
-  regenerate: (chatId: string, messageId: string, onToken: (text: string) => void) =>
-    stream(`/chats/${chatId}/messages/${messageId}/regenerate`, undefined, onToken),
+  regenerate: (chatId: string, messageId: string, onToken: (text: string) => void,
+    onStatus: (text: string) => void) =>
+    stream(`/chats/${chatId}/messages/${messageId}/regenerate`, undefined, onToken, onStatus),
   rate: (chatId: string, messageId: string, rating: Feedback) =>
     request<Message>(`/chats/${chatId}/messages/${messageId}/feedback`, { rating }, 'PUT'),
 };
