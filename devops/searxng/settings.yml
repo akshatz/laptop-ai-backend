@@ -20,6 +20,9 @@ search:
     - html
     - json
   safe_search: 1
+  # Search region when a request names none (laptop-backend sends none; Open WebUI sends its own
+  # SEARXNG_LANGUAGE, set to the same value in docker-compose.yml).
+  default_lang: "en-IN"
 
 # The defaults enable only three web engines (brave, duckduckgo, google cse). On 2026-10-03 a burst
 # of eval searches got all three blocked at once (too many requests / CAPTCHA), and Open WebUI then
