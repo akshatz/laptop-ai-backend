@@ -79,6 +79,27 @@ button { padding: 0.45rem 1rem; cursor: pointer; font: inherit; }
 .msg.assistant .bubble { padding: 0.2rem 0; }
 .typing { color: var(--muted); }
 /* Figures listed in an answer: one row per label, a bar (from zero, or low to high with a dot at the base). */
+/* Pie slice colours, in this fixed order (dataviz reference palette, validated for colour blindness). */
+.price-chart { --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600; --series-5: #ee7fac; --series-6: #008a17; --series-7: #6a4ce2; --series-8: #ec4647; }
+@media (prefers-color-scheme: dark) { .price-chart { --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05; --series-5: #e24d8b; --series-6: #0aac23; --series-7: #9887ef; --series-8: #eb6263; } }
+.price-chart > .chart-note, .price-chart > .chart-types, .price-chart > .chart-line, .price-chart > .chart-pie, .price-chart > .chart-values { grid-column: 1 / -1; }
+.chart-note { margin: 0 0 0.4rem; color: var(--muted); }
+.chart-types { display: flex; gap: 0.3rem; margin-bottom: 0.5rem; }
+.chart-types button { padding: 0.15rem 0.7rem; border: 1px solid var(--border); border-radius: 999px; background: none; color: inherit; font-size: 0.8rem; }
+.chart-types button[aria-pressed="true"] { background: var(--hover); font-weight: 600; }
+.chart-line { width: 100%; height: auto; }
+.chart-line text { fill: var(--muted); font-size: 12px; }
+.chart-line .grid { stroke: var(--border); }
+.chart-line .band { fill: var(--accent); opacity: 0.18; }
+.chart-line .line { fill: none; stroke: var(--accent); stroke-width: 2; }
+.chart-line .dot { fill: var(--accent); stroke: var(--bg); stroke-width: 2; }
+.chart-line .hit { fill: transparent; }
+.chart-pie { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
+.chart-pie svg { width: 180px; height: 180px; }
+.chart-pie path { stroke: var(--bg); stroke-width: 2; }
+.chart-values { list-style: none; margin: 0.3rem 0 0; padding: 0; }
+.chart-values li { display: flex; align-items: center; gap: 0.5rem; }
+.chart-values i { width: 0.7rem; height: 0.7rem; border-radius: 3px; flex: none; }
 /* One grid for all rows, so every bar track is equally wide and on the same scale. */
 .price-chart { display: grid; grid-template-columns: minmax(3rem, max-content) minmax(4rem, 1fr) max-content; column-gap: 0.6rem; margin: 0.5rem 0 0; padding: 0.75rem; border: 1px solid var(--border); border-radius: 12px; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
 .price-chart figcaption { grid-column: 1 / -1; color: var(--muted); margin-bottom: 0.4rem; }
