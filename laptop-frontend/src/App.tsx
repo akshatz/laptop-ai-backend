@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, HttpError, SIGN_IN_URL, type User } from './api';
+import { IDLE_KEY, useIdleSignOut } from './idle';
 import ChatScreen from './screens/ChatScreen';
 
 // Set by laptop-backend's /auth/callback when sign-in didn't complete.
@@ -40,7 +41,11 @@ export default function App() {
       .then(u => { setUser(u); setError(''); try { sessionStorage.removeItem(REDIRECT_KEY); } catch { /* ignore */ } setLoading(false); })
       .catch(err => {
         // 401: not signed in; go to authentik unless that just failed (then the dashboard asks).
-        if (err instanceof HttpError && err.status === 401) { if (!signin && autoSignIn()) return; }
+        if (err instanceof HttpError && err.status === 401) {
+          // The next sign-in starts its idle time afresh.
+          try { localStorage.removeItem(IDLE_KEY); } catch { /* storage blocked */ }
+          if (!signin && autoSignIn()) return;
+        }
         else {
           // The server is down or restarting: say so briefly and ask again every 5 s; once it
           // answers, a signed-out visitor is sent to sign in as usual.
@@ -53,9 +58,11 @@ export default function App() {
     return () => window.clearTimeout(retry);
   }, []);
 
-  async function signOut() {
+  useIdleSignOut(user?.idle_signout_minutes ?? 0, () => signOut(true));
+
+  async function signOut(idle = false) {
     try {
-      const { authentik_logout_url } = await api.logout();
+      const { authentik_logout_url } = await api.logout(idle);
       // Also end authentik's session, or the next sign-in would go straight through.
       if (authentik_logout_url) { location.href = authentik_logout_url; return; }
     } catch { /* the cookie may already be gone */ }
@@ -64,5 +71,5 @@ export default function App() {
 
   if (loading) return <main><p>Signing in…</p></main>;
 
-  return <ChatScreen user={user} notice={error} onSignOut={signOut} onSessionExpired={() => setUser(null)} />;
+  return <ChatScreen user={user} notice={error} onSignOut={() => signOut()} onSessionExpired={() => setUser(null)} />;
 }

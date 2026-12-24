@@ -825,6 +825,8 @@ services:
       - LOG_FILE_BACKUPS=${LOG_FILE_BACKUPS:-5}
       # One INFO line per request with its duration ("timing" logger); false turns it off.
       - LOG_REQUEST_TIMING=${LOG_REQUEST_TIMING:-true}
+      # laptop-frontend signs non-admins out after this many minutes without activity; 0 = never.
+      - IDLE_SIGNOUT_MINUTES=${IDLE_SIGNOUT_MINUTES:-180}
     volumes:
       - laptop-backend-logs:/var/log/laptop-backend
     depends_on:
