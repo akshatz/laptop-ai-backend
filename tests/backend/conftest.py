@@ -162,14 +162,15 @@ else:
     def web(monkeypatch):
         """The web search decision and SearXNG, without Ollama or the network. By default no
         question needs the web; tests set `needed` / `results` / `queries`."""
-        state = SimpleNamespace(needed=False, results=[], decisions=[], queries=[],
+        state = SimpleNamespace(needed=False, results=[], decisions=[], queries=[], previous=[],
                                 real_needs=web_search.needs_web_search, real_search=web_search.search)
 
-        async def needs(question):
+        async def needs(question, previous=None):
             state.decisions.append(question)
+            state.previous.append(previous)
             return state.needed
 
-        async def search(query):
+        async def search(query, previous=None):
             state.queries.append(query)
             return state.results
 

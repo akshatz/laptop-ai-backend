@@ -634,8 +634,9 @@ async def _generate(chat: UserChatModel, question: str, history: list,
     # that need the web. With ANSWER_FROM_SOURCES_ONLY, a WEB question is answered only from the
     # sources (nothing found → NO_SOURCES_REPLY without asking the model); a NO request (recipes,
     # writing, translation, maths, greetings) may use the model's own knowledge.
-    web_searched = await web_search.needs_web_search(question)
-    web_results = await web_search.search(question) if web_searched else []
+    previous = next((m.content for m in reversed(history) if isinstance(m, HumanMessage)), None)
+    web_searched = await web_search.needs_web_search(question, previous)
+    web_results = await web_search.search(question, previous) if web_searched else []
     if found is not None:
         found.update(web_searched=web_searched, web_results=web_results)
     if web_results:

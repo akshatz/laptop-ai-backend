@@ -48,7 +48,7 @@ Full-width, like other chat apps: a sidebar with **New chat**, **Add documents**
 
 **Documents**: upload files (choose or drag; PDF with a text layer, Word .docx, text files, or pictures; up to 5 at a time, 10 MB each), or paste text, as context for the open chat (or a new one). Their chunks are embedded with `embeddinggemma` into the Milvus collection `custom_backend_docs_embeddinggemma`, tagged with the chat id; the original file is kept in Postgres (`chat_documents`), so **My documents** on this screen lists everything you added (name and version, status, size, date; like the cards, without the chat) and **🗂️ All documents** lists everyone's, and both open it in the browser. Pictures (.png, .jpg, .jpeg, .webp, .gif) are read by laptop-backend with OCR plus a vision model's description (see [laptop-backend.md](laptop-backend.md)), which takes ~30–50 s per picture on CPU. Scanned PDFs without a text layer are still refused (no OCR for PDFs).
 
-**Web search** happens only when the question needs it: laptop-backend asks the model WEB or NO first (`web_search.py`, ~1 s), and only WEB searches SearXNG. The answer then shows its web sources as links under it.
+**Web search** happens only when the question needs it: laptop-backend asks the model WEB or NO first (`web_search.py`, ~1 s), and only WEB searches SearXNG. Company and market questions (share-market words, a ticker in capitals such as BEL, or a follow-up to one) search without asking, since the small model often said NO to them; the check and the search query also get the chat's previous question, so "is it not in defence?" is understood. The answer then shows its web sources as links under it.
 
 ## Running it
 

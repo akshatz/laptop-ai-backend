@@ -89,3 +89,9 @@ async def test_cannot_stop_someone_elses_chat(client, chat_id, sign_in, make_cli
     async with await make_client() as other:
         await sign_in(other, "other@example.com")
         assert (await other.post(f"/chats/{chat_id}/stop")).status_code == 404
+
+
+async def test_web_decision_gets_the_previous_question(client, chat_id, chain, vector_store, web):
+    for question in ("Tell me about BEL", "Is it not in defence?"):
+        await client.post(f"/chats/{chat_id}/messages", json={"content": question})
+    assert web.previous == [None, "Tell me about BEL"]
