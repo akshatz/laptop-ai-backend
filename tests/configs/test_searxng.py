@@ -1,4 +1,4 @@
-"""devops/searxng/settings.yml: the settings Open WebUI's web search depends on (see CLAUDE.md)."""
+"""devops/searxng/settings.yml: the settings Open WebUI's web search depends on (see docs/internals/open-webui.md)."""
 
 from pathlib import Path
 

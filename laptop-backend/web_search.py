@@ -5,7 +5,8 @@ the web (WEB) or not (NO); only WEB searches SearXNG (same instance Open WebUI u
 snippets (title, URL, text) become numbered sources in the answer's context; for the top
 WEB_SEARCH_FETCH_PAGES results the page itself is downloaded and its text used instead. Any failure (model
 or SearXNG down, timeout) means answering without the web rather than failing the chat.
-WEB_SEARCH=auto (default) decides per question, `always` skips the decision, `off` disables it."""
+WEB_SEARCH=auto (default) decides per question (company and market questions always search,
+about_market), `always` skips the decision, `off` disables it."""
 
 import asyncio
 import os
@@ -36,21 +37,54 @@ Answer NO for general knowledge, explanations, definitions, maths, coding, writi
 poems, stories), translation, recipes and cooking, ideas and suggestions, greetings, or questions
 about the user's own documents or the conversation.
 
-Question: {question}
+{previous}Question: {question}
 
 Answer with one word, WEB or NO:"""
 
 
-async def needs_web_search(question: str) -> bool:
+def _earlier(previous: str | None) -> str:
+    """The chat's previous question, so a follow-up ("is it not in defence?") can be understood."""
+    if not previous:
+        return ""
+    return f"Earlier question in this chat (only to understand the new one): {previous[:300]}\n"
+
+
+# The small decision model says NO to many company and share questions ("How do you see BEL over
+# next 5 years?"), so these are searched without asking it.
+_MARKET = re.compile(r"\b(share price|stock price|shares of|stocks|sensex|nifty|ipo|dividend|market cap|"
+                     r"good buy|invest in)\b", re.IGNORECASE)
+# Capitals that aren't a company's ticker.
+_NOT_TICKERS = {"AI", "AM", "API", "CPU", "CSS", "CV", "DIY", "EMI", "FAQ", "GPU", "GST", "HTML", "ID",
+                "LLM", "OK", "PC", "PDF", "PM", "RAM", "SQL", "TV", "USB"}
+_FOLLOW_UP = re.compile(r"^(is|are|was|does|do|did|will|would|should|can|has|have|what|how|why|when|who)\b"
+                        r".*\b(it|its|they|their|them|that company)\b", re.IGNORECASE)
+
+
+def _about_market(text: str) -> bool:
+    if _MARKET.search(text):
+        return True
+    # Text typed all in capitals says nothing about tickers.
+    return text != text.upper() and any(w not in _NOT_TICKERS for w in re.findall(r"\b[A-Z]{2,10}\b", text))
+
+
+def about_market(question: str, previous: str | None = None) -> bool:
+    """A question about a company or the market, or a follow-up to one."""
+    if _about_market(question):
+        return True
+    return bool(previous and _FOLLOW_UP.search(question.strip()) and _about_market(previous))
+
+
+async def needs_web_search(question: str, previous: str | None = None) -> bool:
     if WEB_SEARCH == "off":
         return False
-    if WEB_SEARCH == "always":
+    if WEB_SEARCH == "always" or about_market(question, previous):
         return True
     try:
         async with httpx.AsyncClient(base_url=OLLAMA_BASE_URL, timeout=30) as client:
             response = await client.post("/api/generate", json={
                 "model": DECISION_MODEL,
-                "prompt": DECISION_PROMPT.format(today=date.today().isoformat(), question=question),
+                "prompt": DECISION_PROMPT.format(today=date.today().isoformat(), question=question,
+                                                 previous=_earlier(previous)),
                 "stream": False,
                 "options": {"temperature": 0, "num_predict": 3},
             })
@@ -60,32 +94,70 @@ async def needs_web_search(question: str) -> bool:
     return response.json().get("response", "").strip().upper().startswith("WEB")
 
 
-QUERY_PROMPT = """Today is {today}. Write one short web search query (3-8 keywords) that finds
-current information for the question below. Fix spelling mistakes, keep names and places, drop
-filler words like "what is your view on". Reply with the query only, no quotes.
+QUERY_PROMPT = """Today is {today}. Turn the question below into search engine keywords (3-8 words).
+Do not answer it or judge whether it can be answered: only name what to look up, including
+questions about the future. Fix spelling mistakes, keep names and places. If the question refers to
+the earlier one ("it", "they", "that company"), use the name from the earlier question. Reply with
+the keywords only, no quotes.
 
-Question: {question}
+{previous}Question: {question}
 
 Query:"""
 
 
-async def search_query(question: str) -> str:
+# A model sometimes replies with a refusal or a sentence instead of keywords, and searching for that
+# returns pages about refusals. Whatever the model, such a reply isn't used.
+_NOT_A_QUERY = re.compile(r"^(i\b|i'm\b|sorry\b|as an\b|unfortunately\b|here\b|sure\b)|"
+                          r"\b(i can|i cannot|i am|cannot (fulfil|provide|answer)|can't)", re.IGNORECASE)
+_FILLER = {"a", "about", "an", "and", "are", "at", "be", "can", "could", "do", "does", "for", "from", "give",
+           "graph", "chart", "how", "i", "in", "is", "it", "its", "me", "my", "not", "of", "on", "or", "over",
+           "please", "see", "show", "tell", "that", "the", "their", "them", "they", "think", "this", "to",
+           "view", "was", "what", "when", "where", "which", "who", "why", "will", "with", "would", "you",
+           "your"}
+
+
+def _usable(query: str) -> bool:
+    return bool(query) and len(query.split()) <= 12 and not _NOT_A_QUERY.search(query)
+
+
+def _for_search(query: str, question: str, previous: str | None) -> str:
+    """Drops "graph"/"chart" (we can't draw one, and they pull in unrelated pages) and adds "share"
+    to a company question, so a ticker like BEL finds the company."""
+    words = [w for w in query.split() if w.lower() not in ("graph", "chart")]
+    if about_market(question, previous) and not any(w.lower() in ("share", "shares", "stock", "stocks",
+                                                                   "sensex", "nifty", "ipo") for w in words):
+        words.append("share")
+    return " ".join(words) or question
+
+
+def keywords(question: str, previous: str | None = None) -> str:
+    """The query without a model: the question's words minus filler, after the previous question's
+    for a follow-up; "share" is added to company questions."""
+    text = question
+    if previous and re.search(r"\b(it|its|they|their|them|that company)\b", question, re.IGNORECASE):
+        text = f"{previous} {question}"
+    words = [w for w in re.findall(r"[\w&.-]*\w", text) if w.lower() not in _FILLER]
+    return _for_search(" ".join(dict.fromkeys(words)), question, previous)
+
+
+async def search_query(question: str, previous: str | None = None) -> str:
     """Keyword query for the question (the raw sentence matched words like "your", 2026-10-20);
-    the question itself on any failure."""
+    keywords() when it fails or isn't a query."""
     try:
         async with httpx.AsyncClient(base_url=OLLAMA_BASE_URL, timeout=30) as client:
             response = await client.post("/api/generate", json={
                 "model": DECISION_MODEL,
-                "prompt": QUERY_PROMPT.format(today=date.today().isoformat(), question=question),
+                "prompt": QUERY_PROMPT.format(today=date.today().isoformat(), question=question,
+                                              previous=_earlier(previous)),
                 "stream": False,
                 "options": {"temperature": 0, "num_predict": 24},
             })
             response.raise_for_status()
     except httpx.HTTPError:
-        return question
+        return keywords(question, previous)
     lines = response.json().get("response", "").strip().splitlines()
     query = lines[0].strip().strip('"\'') if lines else ""
-    return query or question
+    return _for_search(query, question, previous) if _usable(query) else keywords(question, previous)
 
 
 async def _searxng(params: dict) -> list[dict]:
@@ -98,13 +170,32 @@ async def _searxng(params: dict) -> list[dict]:
     return response.json().get("results", [])
 
 
-async def search(question: str) -> list[dict]:
+# Questions about the years ahead: today's news says little, forecast and analysis pages do.
+_OUTLOOK = re.compile(r"\b(next (few |\d+ )?years?|long[- ]term|outlook|forecast|future|target price|price target|"
+                      r"by 20\d\d|in 20[3-9]\d)\b", re.IGNORECASE)
+
+
+# Added to an outlook question: without it the sources-only prompt made small models reply that
+# nothing was found, although the sources held forecasts.
+OUTLOOK_HINT = ("\n\n(Nobody knows the future, so don't refuse for that reason. List the price targets "
+                "and forecasts the sources give, each with its year and source number like [1], and say "
+                "they are other people's estimates. No graph is needed.)")
+
+
+def is_outlook(question: str) -> bool:
+    return bool(_OUTLOOK.search(question))
+
+
+async def search(question: str, previous: str | None = None) -> list[dict]:
     """Top results as {title, url, content, published}; empty on any error. The freshest news
     first (last day, then last month), general web results when there is no news; `published` is
     the day a source came out (YYYY-MM-DD) or None."""
-    query = await search_query(question)
+    query = await search_query(question, previous)
     raw = []
-    for params in ({"categories": "news", "time_range": "day"}, {"categories": "news", "time_range": "month"}, {}):
+    searches = [{"categories": "news", "time_range": "day"}, {"categories": "news", "time_range": "month"}, {}]
+    if is_outlook(question):
+        searches.insert(0, searches.pop())
+    for params in searches:
         raw = await _searxng({"q": query, **params})
         if raw:
             break

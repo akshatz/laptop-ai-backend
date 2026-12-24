@@ -78,6 +78,16 @@ button { padding: 0.45rem 1rem; cursor: pointer; font: inherit; }
 .msg.user .bubble { background: var(--user-bg); padding: 0.6rem 0.95rem; border-radius: 18px; max-width: 80%; }
 .msg.assistant .bubble { padding: 0.2rem 0; }
 .typing { color: var(--muted); }
+/* Figures listed in an answer: one row per label, a bar (from zero, or low to high with a dot at the base). */
+/* One grid for all rows, so every bar track is equally wide and on the same scale. */
+.price-chart { display: grid; grid-template-columns: minmax(3rem, max-content) minmax(4rem, 1fr) max-content; column-gap: 0.6rem; margin: 0.5rem 0 0; padding: 0.75rem; border: 1px solid var(--border); border-radius: 12px; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.price-chart figcaption { grid-column: 1 / -1; color: var(--muted); margin-bottom: 0.4rem; }
+.price-row { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; min-height: 1.6rem; }
+.price-row:hover { background: var(--hover); }
+.price-track { position: relative; height: 10px; margin: 0 5px; }
+.price-track::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; border-top: 1px solid var(--border); }
+.price-range { position: absolute; top: 2px; height: 6px; border-radius: 4px; background: var(--accent); opacity: 0.45; }
+.price-base { position: absolute; top: 0; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--bg); }
 .sources { font-size: 0.8rem; color: var(--muted); margin-top: 0.4rem; display: flex; flex-wrap: wrap; gap: 0.25rem 0.6rem; }
 .feedback { display: flex; gap: 0.2rem; margin-top: 0.3rem; }
 .feedback button { border: 1px solid transparent; background: none; border-radius: 8px; padding: 0.15rem 0.4rem; font-size: 0.9rem; cursor: pointer; opacity: 0.45; filter: grayscale(1); }

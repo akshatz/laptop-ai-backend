@@ -9,6 +9,8 @@ recreate the tables, so only a database whose name ends in `_test` is accepted.
 """
 
 import os
+import re
+import asyncio
 import sys
 import types
 from pathlib import Path
@@ -160,14 +162,15 @@ else:
     def web(monkeypatch):
         """The web search decision and SearXNG, without Ollama or the network. By default no
         question needs the web; tests set `needed` / `results` / `queries`."""
-        state = SimpleNamespace(needed=False, results=[], decisions=[], queries=[],
+        state = SimpleNamespace(needed=False, results=[], decisions=[], queries=[], previous=[],
                                 real_needs=web_search.needs_web_search, real_search=web_search.search)
 
-        async def needs(question):
+        async def needs(question, previous=None):
             state.decisions.append(question)
+            state.previous.append(previous)
             return state.needed
 
-        async def search(query):
+        async def search(query, previous=None):
             state.queries.append(query)
             return state.results
 
@@ -182,13 +185,24 @@ else:
 
     class FakeChain:
         def __init__(self, reply="Test reply"):
-            self.reply, self.calls, self.error = reply, [], None
+            self.reply, self.calls, self.error, self.hold = reply, [], None, False
 
         async def ainvoke(self, inputs):
             self.calls.append(inputs)
             if self.error:
                 raise self.error
             return SimpleNamespace(content=self.reply)
+
+        async def astream(self, inputs):
+            """The reply word by word; with `hold` set, it stops after the first word until
+            cancelled."""
+            self.calls.append(inputs)
+            if self.error:
+                raise self.error
+            for i, word in enumerate(re.split(r"(?<= )", self.reply)):
+                if i and self.hold:
+                    await asyncio.Event().wait()
+                yield SimpleNamespace(content=word)
 
     @pytest.fixture
     def chain(monkeypatch):
