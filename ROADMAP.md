@@ -25,7 +25,7 @@ Already in laptop-frontend (2026-11-14, extended 2026-11-15): authentik sign-in,
 
 | # | Feature | Estimate | Weekend | Status |
 |---|---|---|---|---|
-| 1 | **Streaming answers** (send + regenerate, Stop button) | 3–4 h | 15 Nov | |
+| 1 | **Streaming answers** (send + regenerate, Stop button) | 3–4 h | 15 Nov | built 2026-12-24, not yet tried in the browser |
 | 2 | **Restore deleted chats** (soft delete with `deleted_at` instead of an archive table, restore endpoints, Deleted view) | 2 h | 21–22 Nov | partly done 2026-11-15 (built early, #103): chats and documents are soft-deleted for 30 days and restorable through the API, and the Deleted view restores documents or deletes them for good; deleted chats are no longer listed there since #109, so restoring a chat from the UI is still open |
 | 3 | **Follow-up suggestions** after each answer | 1–1.5 h | 21–22 Nov | |
 | 4 | **Idle sign-out** after 3 h | 1 h | 21–22 Nov | |

@@ -114,6 +114,11 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
   // The open chat's last question is still being answered by an earlier page (see awaitingAnswer).
   const [waiting, setWaiting] = useState(false);
   const busy = sending || waiting;
+  // The answer as far as it has arrived, and the chat it belongs to.
+  const [streamed, setStreamed] = useState<{ chatId: string; text: string } | null>(null);
+  const partial = streamed && streamed.chatId === chat?.id ? streamed.text : '';
+  const receive = (chatId: string) => (text: string) =>
+    setStreamed(s => ({ chatId, text: (s?.chatId === chatId ? s.text : '') + text }));
   // Index of the message just copied, for a short "Copied" confirmation.
   const [copied, setCopied] = useState<number | null>(null);
   // Which version of a regenerated answer is shown (index into earlier versions + the latest);
@@ -247,7 +252,7 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
     if (!box || !end) return;
     setShowDown(end.offsetTop - (box.scrollTop + box.clientHeight) > 40);
   }
-  useEffect(updateDown, [messages, busy, spacer]);
+  useEffect(updateDown, [messages, busy, spacer, partial]);
 
   function scrollToEnd() {
     const box = scrollRef.current, end = endRef.current;
@@ -347,7 +352,7 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
     }
     try {
       const switched = withTag(target.model_id) !== model ? model : undefined;
-      const reply = await api.send(target.id, content, switched);
+      const reply = await api.send(target.id, content, switched, receive(target.id));
       if (switched) {
         const updated = { ...target, model_id: switched };
         setChat(c => (c && c.id === target.id ? { ...c, model_id: switched } : c));
@@ -357,6 +362,7 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
     } catch (err) {
       fail('Failed to send message: ', err);
     } finally {
+      setStreamed(null);
       setSending(false);
     }
   }
@@ -381,14 +387,24 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
     setSending(true);
     setRegenerating(m.id);
     try {
-      const reply = await api.regenerate(chat.id, m.id);
+      const reply = await api.regenerate(chat.id, m.id, receive(chat.id));
       setMessages(ms => ms.map(x => (x.id === m.id ? reply : x)));
       setVersionShown(v => { const { [m.id!]: _, ...rest } = v; return rest; });
     } catch (err) {
       fail('Could not regenerate the answer: ', err);
     } finally {
+      setStreamed(null);
       setRegenerating(null);
       setSending(false);
+    }
+  }
+
+  async function stop() {
+    if (!chat) return;
+    try {
+      await api.stop(chat.id);
+    } catch (err) {
+      fail('Could not stop the answer: ', err);
     }
   }
 
@@ -563,8 +579,8 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
                       {stamp(m.created_at!)}
                     </div>
                   )}
-                  <div data-index={i} className={'msg ' + m.role + (m.id && m.id === regenerating ? ' regenerating' : '') + (latest ? '' : ' earlier')}>
-                    <div className="bubble">{shown.content}</div>
+                  <div data-index={i} className={'msg ' + m.role + (m.id && m.id === regenerating && !partial ? ' regenerating' : '') + (latest ? '' : ' earlier')}>
+                    <div className="bubble">{m.id && m.id === regenerating && partial ? partial : shown.content}</div>
                     {m.role === 'user' && (
                       <div className="msg-actions">
                         <button type="button" className="copy" onClick={() => copyMessage(m, i)}
@@ -623,7 +639,7 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
                   </Fragment>
                   );
                 })}
-                {busy && !regenerating && <div className="msg assistant"><div className="bubble typing">{waiting ? 'Still answering…' : 'Thinking…'}</div></div>}
+                {busy && !regenerating && <div className="msg assistant"><div className={'bubble' + (partial ? '' : ' typing')}>{partial || (waiting ? 'Still answering…' : 'Thinking…')}</div></div>}
                 <div ref={endRef} />
                 {anchor !== null && <div aria-hidden="true" style={{ height: spacer }} />}
               </div>
@@ -686,7 +702,11 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
                       <option key={m} value={m}>{m.startsWith('openrouter/') ? `${m.split('/').pop()} (paid)` : m.replace(/:latest$/, '')}</option>
                     ))}
                   </select>
-                  <button type="submit" disabled={busy || !input.trim()} aria-label="Send">➤</button>
+                  {busy ? (
+                    <button type="button" onClick={stop} disabled={!chat} aria-label="Stop" title="Stop answering">■</button>
+                  ) : (
+                    <button type="submit" disabled={!input.trim()} aria-label="Send">➤</button>
+                  )}
                 </div>
               </div>
             </form>

@@ -9,6 +9,8 @@ recreate the tables, so only a database whose name ends in `_test` is accepted.
 """
 
 import os
+import re
+import asyncio
 import sys
 import types
 from pathlib import Path
@@ -182,13 +184,24 @@ else:
 
     class FakeChain:
         def __init__(self, reply="Test reply"):
-            self.reply, self.calls, self.error = reply, [], None
+            self.reply, self.calls, self.error, self.hold = reply, [], None, False
 
         async def ainvoke(self, inputs):
             self.calls.append(inputs)
             if self.error:
                 raise self.error
             return SimpleNamespace(content=self.reply)
+
+        async def astream(self, inputs):
+            """The reply word by word; with `hold` set, it stops after the first word until
+            cancelled."""
+            self.calls.append(inputs)
+            if self.error:
+                raise self.error
+            for i, word in enumerate(re.split(r"(?<= )", self.reply)):
+                if i and self.hold:
+                    await asyncio.Event().wait()
+                yield SimpleNamespace(content=word)
 
     @pytest.fixture
     def chain(monkeypatch):
