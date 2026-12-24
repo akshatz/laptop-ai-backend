@@ -611,7 +611,8 @@ async def purge_document(document_id: uuid.UUID, user: UserModel = Depends(curre
 
 async def _generate(chat: UserChatModel, question: str, history: list,
                     rejected: tuple[str, str | None] | None = None,
-                    on_token=None, found: dict | None = None) -> tuple[str, bool, list[dict]]:
+                    on_token=None, found: dict | None = None,
+                    on_status=lambda text: None) -> tuple[str, bool, list[dict]]:
     """One answer to `question`: the chat's document chunks from Milvus, web results when the
     question needs them (web_search.needs_web_search), then the chat's model with `history`
     (sources-only prompt for those factual questions when ANSWER_FROM_SOURCES_ONLY).
@@ -620,6 +621,7 @@ async def _generate(chat: UserChatModel, question: str, history: list,
     With `on_token`, the answer is streamed and each piece is passed to it; `found` is filled with
     web_searched/web_results as soon as they're known, so a stopped answer keeps its sources.
     Returns (answer, web_searched, web_results); 502 when Ollama can't be reached."""
+    on_status("Checking your documents…")
     try:
         retrieved_docs = await chat_service.vector_store.asimilarity_search(
             question, k=4, expr=f'chat_id == "{chat.id}"'
@@ -634,8 +636,11 @@ async def _generate(chat: UserChatModel, question: str, history: list,
     # that need the web. With ANSWER_FROM_SOURCES_ONLY, a WEB question is answered only from the
     # sources (nothing found → NO_SOURCES_REPLY without asking the model); a NO request (recipes,
     # writing, translation, maths, greetings) may use the model's own knowledge.
-    web_searched = await web_search.needs_web_search(question)
-    web_results = await web_search.search(question) if web_searched else []
+    previous = next((m.content for m in reversed(history) if isinstance(m, HumanMessage)), None)
+    web_searched = await web_search.needs_web_search(question, previous)
+    if web_searched:
+        on_status("Searching the web and reading pages…")
+    web_results = await web_search.search(question, previous) if web_searched else []
     if found is not None:
         found.update(web_searched=web_searched, web_results=web_results)
     if web_results:
@@ -652,8 +657,11 @@ async def _generate(chat: UserChatModel, question: str, history: list,
             + ". Don't repeat its mistakes; check the sources above again.\nEarlier answer:\n" + previous
         )
 
+    on_status(f"Reading {len(web_results)} web sources and writing the answer…" if web_results
+              else "Writing the answer…")
     chain = chat_service.build_rag_chat_chain(chat.model_id, sources_only=strict)
-    inputs = {"history": history, "input": question, "context": context, "today": date.today().isoformat()}
+    asked = question + web_search.OUTLOOK_HINT if web_results and web_search.is_outlook(question) else question
+    inputs = {"history": history, "input": asked, "context": context, "today": date.today().isoformat()}
     try:
         if on_token is None:
             content = (await chain.ainvoke(inputs)).content
@@ -688,7 +696,8 @@ def _check_not_answering(chat_id: uuid.UUID) -> None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This chat is still being answered.")
 
 def _stream(chat: UserChatModel, question: str, history: list, save, rejected=None) -> StreamingResponse:
-    """_generate as NDJSON lines: {"type": "token", "text": …} as the model writes, then
+    """_generate as NDJSON lines: {"type": "status", "text": …} for each step (searching, writing),
+    {"type": "token", "text": …} as the model writes, then
     {"type": "done", "message": …} or {"type": "error", "detail": …}. `save(session, content)`
     stores the answer and returns the message. A stopped answer is saved with the text so far
     (content "" when there was none yet)."""
@@ -700,7 +709,10 @@ def _stream(chat: UserChatModel, question: str, history: list, save, rejected=No
         parts.append(text)
         queue.put_nowait({"type": "token", "text": text})
 
-    generation = asyncio.create_task(_generate(chat, question, history, rejected, on_token, found))
+    def on_status(text: str) -> None:
+        queue.put_nowait({"type": "status", "text": text})
+
+    generation = asyncio.create_task(_generate(chat, question, history, rejected, on_token, found, on_status))
     _RUNNING[chat.id] = generation
 
     async def job() -> None:
@@ -727,7 +739,7 @@ def _stream(chat: UserChatModel, question: str, history: list, save, rejected=No
         while True:
             event = await queue.get()
             yield json.dumps(event) + "\n"
-            if event["type"] != "token":
+            if event["type"] not in ("token", "status"):
                 return
 
     # X-Accel-Buffering: nginx passes each piece on at once.
