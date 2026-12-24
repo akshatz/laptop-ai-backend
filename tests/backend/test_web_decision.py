@@ -46,3 +46,26 @@ async def test_graph_is_dropped_and_share_added(client, monkeypatch, web):
     handler = httpx.MockTransport(lambda request: httpx.Response(200, json={"response": "BEL graph future"}))
     monkeypatch.setattr(web_search.httpx, "AsyncClient", lambda **kwargs: real(transport=handler, **kwargs))
     assert await web_search.search_query(BEL) == "BEL future share"
+
+
+@pytest.mark.parametrize("question, first", [(BEL, {}), ("What is the Sensex today?", {"categories": "news", "time_range": "day"})])
+async def test_outlook_questions_search_general_pages_first(client, monkeypatch, web, question, first):
+    import web_search
+
+    asked = []
+
+    async def searxng(params):
+        asked.append({k: v for k, v in params.items() if k != "q"})
+        return [{"url": "https://x", "title": "T", "content": "c"}]
+
+    async def query(question, previous=None):
+        return question
+
+    async def no_pages(results):
+        return results
+
+    monkeypatch.setattr(web_search, "_searxng", searxng)
+    monkeypatch.setattr(web_search, "search_query", query)
+    monkeypatch.setattr(web_search, "with_pages", no_pages)
+    await web.real_search(question)
+    assert asked == [first]

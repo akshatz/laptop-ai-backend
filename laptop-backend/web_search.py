@@ -170,13 +170,32 @@ async def _searxng(params: dict) -> list[dict]:
     return response.json().get("results", [])
 
 
+# Questions about the years ahead: today's news says little, forecast and analysis pages do.
+_OUTLOOK = re.compile(r"\b(next (few |\d+ )?years?|long[- ]term|outlook|forecast|future|target price|price target|"
+                      r"by 20\d\d|in 20[3-9]\d)\b", re.IGNORECASE)
+
+
+# Added to an outlook question: without it the sources-only prompt made small models reply that
+# nothing was found, although the sources held forecasts.
+OUTLOOK_HINT = ("\n\n(Nobody knows the future, so don't refuse for that reason. List the price targets "
+                "and forecasts the sources give, each with its year and source number like [1], and say "
+                "they are other people's estimates. No graph is needed.)")
+
+
+def is_outlook(question: str) -> bool:
+    return bool(_OUTLOOK.search(question))
+
+
 async def search(question: str, previous: str | None = None) -> list[dict]:
     """Top results as {title, url, content, published}; empty on any error. The freshest news
     first (last day, then last month), general web results when there is no news; `published` is
     the day a source came out (YYYY-MM-DD) or None."""
     query = await search_query(question, previous)
     raw = []
-    for params in ({"categories": "news", "time_range": "day"}, {"categories": "news", "time_range": "month"}, {}):
+    searches = [{"categories": "news", "time_range": "day"}, {"categories": "news", "time_range": "month"}, {}]
+    if is_outlook(question):
+        searches.insert(0, searches.pop())
+    for params in searches:
         raw = await _searxng({"q": query, **params})
         if raw:
             break

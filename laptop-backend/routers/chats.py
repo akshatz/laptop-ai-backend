@@ -654,7 +654,8 @@ async def _generate(chat: UserChatModel, question: str, history: list,
         )
 
     chain = chat_service.build_rag_chat_chain(chat.model_id, sources_only=strict)
-    inputs = {"history": history, "input": question, "context": context, "today": date.today().isoformat()}
+    asked = question + web_search.OUTLOOK_HINT if web_results and web_search.is_outlook(question) else question
+    inputs = {"history": history, "input": asked, "context": context, "today": date.today().isoformat()}
     try:
         if on_token is None:
             content = (await chain.ainvoke(inputs)).content
