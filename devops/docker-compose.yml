@@ -286,6 +286,7 @@ services:
       - ENABLE_DIRECT_CONNECTIONS=true
       - WEB_SEARCH_ENGINE=searxng
       - SEARXNG_QUERY_URL=http://searxng:8080/search
+      - SEARXNG_LANGUAGE=en-IN
       - WEB_SEARCH_RESULT_COUNT=3
       # Web search on by default in every chat for all users (the user setting Settings → Interface →
       # Web Search = "Always"). A user's own choice there still wins. Saved DB setting
