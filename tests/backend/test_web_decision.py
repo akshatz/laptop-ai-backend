@@ -19,3 +19,30 @@ BEL = "How do you see BEL over next 5 years in a graph?"
 def test_about_market(client, question, previous, expected):
     import web_search
     assert web_search.about_market(question, previous) is expected
+
+
+@pytest.mark.parametrize("reply", [
+    "I can't provide a search query for a company's future performance.",
+    "I cannot fulfill this request.",
+    "Sorry, that is not possible",
+    "",
+])
+async def test_a_refusal_is_never_searched(client, monkeypatch, web, reply):
+    import httpx
+    import web_search
+
+    real = httpx.AsyncClient
+    handler = httpx.MockTransport(lambda request: httpx.Response(200, json={"response": reply}))
+    monkeypatch.setattr(web_search.httpx, "AsyncClient", lambda **kwargs: real(transport=handler, **kwargs))
+    assert await web_search.search_query(BEL) == "BEL next 5 years share"
+    assert await web_search.search_query("Is it not in defence?", BEL) == "BEL next 5 years defence share"
+
+
+async def test_graph_is_dropped_and_share_added(client, monkeypatch, web):
+    import httpx
+    import web_search
+
+    real = httpx.AsyncClient
+    handler = httpx.MockTransport(lambda request: httpx.Response(200, json={"response": "BEL graph future"}))
+    monkeypatch.setattr(web_search.httpx, "AsyncClient", lambda **kwargs: real(transport=handler, **kwargs))
+    assert await web_search.search_query(BEL) == "BEL future share"

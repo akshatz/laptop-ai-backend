@@ -94,19 +94,55 @@ async def needs_web_search(question: str, previous: str | None = None) -> bool:
     return response.json().get("response", "").strip().upper().startswith("WEB")
 
 
-QUERY_PROMPT = """Today is {today}. Write one short web search query (3-8 keywords) that finds
-current information for the question below. Fix spelling mistakes, keep names and places, drop
-filler words like "what is your view on". If the question refers to the earlier one ("it",
-"they", "that company"), use the name from the earlier question. Reply with the query only, no quotes.
+QUERY_PROMPT = """Today is {today}. Turn the question below into search engine keywords (3-8 words).
+Do not answer it or judge whether it can be answered: only name what to look up, including
+questions about the future. Fix spelling mistakes, keep names and places. If the question refers to
+the earlier one ("it", "they", "that company"), use the name from the earlier question. Reply with
+the keywords only, no quotes.
 
 {previous}Question: {question}
 
 Query:"""
 
 
+# A model sometimes replies with a refusal or a sentence instead of keywords, and searching for that
+# returns pages about refusals. Whatever the model, such a reply isn't used.
+_NOT_A_QUERY = re.compile(r"^(i\b|i'm\b|sorry\b|as an\b|unfortunately\b|here\b|sure\b)|"
+                          r"\b(i can|i cannot|i am|cannot (fulfil|provide|answer)|can't)", re.IGNORECASE)
+_FILLER = {"a", "about", "an", "and", "are", "at", "be", "can", "could", "do", "does", "for", "from", "give",
+           "graph", "chart", "how", "i", "in", "is", "it", "its", "me", "my", "not", "of", "on", "or", "over",
+           "please", "see", "show", "tell", "that", "the", "their", "them", "they", "think", "this", "to",
+           "view", "was", "what", "when", "where", "which", "who", "why", "will", "with", "would", "you",
+           "your"}
+
+
+def _usable(query: str) -> bool:
+    return bool(query) and len(query.split()) <= 12 and not _NOT_A_QUERY.search(query)
+
+
+def _for_search(query: str, question: str, previous: str | None) -> str:
+    """Drops "graph"/"chart" (we can't draw one, and they pull in unrelated pages) and adds "share"
+    to a company question, so a ticker like BEL finds the company."""
+    words = [w for w in query.split() if w.lower() not in ("graph", "chart")]
+    if about_market(question, previous) and not any(w.lower() in ("share", "shares", "stock", "stocks",
+                                                                   "sensex", "nifty", "ipo") for w in words):
+        words.append("share")
+    return " ".join(words) or question
+
+
+def keywords(question: str, previous: str | None = None) -> str:
+    """The query without a model: the question's words minus filler, after the previous question's
+    for a follow-up; "share" is added to company questions."""
+    text = question
+    if previous and re.search(r"\b(it|its|they|their|them|that company)\b", question, re.IGNORECASE):
+        text = f"{previous} {question}"
+    words = [w for w in re.findall(r"[\w&.-]*\w", text) if w.lower() not in _FILLER]
+    return _for_search(" ".join(dict.fromkeys(words)), question, previous)
+
+
 async def search_query(question: str, previous: str | None = None) -> str:
     """Keyword query for the question (the raw sentence matched words like "your", 2026-10-20);
-    the question itself on any failure."""
+    keywords() when it fails or isn't a query."""
     try:
         async with httpx.AsyncClient(base_url=OLLAMA_BASE_URL, timeout=30) as client:
             response = await client.post("/api/generate", json={
@@ -118,10 +154,10 @@ async def search_query(question: str, previous: str | None = None) -> str:
             })
             response.raise_for_status()
     except httpx.HTTPError:
-        return question
+        return keywords(question, previous)
     lines = response.json().get("response", "").strip().splitlines()
     query = lines[0].strip().strip('"\'') if lines else ""
-    return query or question
+    return _for_search(query, question, previous) if _usable(query) else keywords(question, previous)
 
 
 async def _searxng(params: dict) -> list[dict]:
