@@ -23,12 +23,14 @@ Move the family from Open WebUI to laptop-frontend + laptop-backend, then retire
 
 Already in laptop-frontend (2026-11-14, extended 2026-11-15): authentik sign-in, chats and history, model picker (paid models admin-only), web search with sources, sources-only answers for facts, regenerate limit, 👍/👎 and a Feedback page, suggested questions, documents and pictures (OCR + `gemma3:4b` description) attached from the message box, versions across chats, deleting chats and documents, admin views, hideable sidebar; 2026-11-15: documents visible to every signed-in user (All documents, no chat on the cards), 🗑 Deleted for documents with Restore and Delete for good (also from Milvus), a time stamp between messages 30+ minutes apart, a 🕘 Versions page in the sidebar (every file's version timeline), a short message and retry instead of nginx's 502 page when the server is down. An optional compose override (`devops/docker-compose.frontend-dist.yml`) serves a locally built `laptop-frontend/dist`, so a UI change needs `npm run build` instead of an image rebuild. laptop-backend logging is set from `LOG_LEVEL`, `LOG_FILE` and related variables, with one timing line per request (docs/laptop-backend.md).
 
+Added 2026-12-24, outside this table: web search for company and market questions and follow-ups, forecast answers for outlook questions, a chart of the figures in an answer (#121; line and pie types in #122, not yet merged), and progress messages while an answer is prepared.
+
 | # | Feature | Estimate | Weekend | Status |
 |---|---|---|---|---|
-| 1 | **Streaming answers** (send + regenerate, Stop button) | 3–4 h | 15 Nov | built 2026-12-24, not yet tried in the browser |
+| 1 | **Streaming answers** (send + regenerate, Stop button) | 3–4 h | 15 Nov | done 2026-12-24 (#119); Stop button not yet checked |
 | 2 | **Restore deleted chats** (soft delete with `deleted_at` instead of an archive table, restore endpoints, Deleted view) | 2 h | 21–22 Nov | partly done 2026-11-15 (built early, #103): chats and documents are soft-deleted for 30 days and restorable through the API, and the Deleted view restores documents or deletes them for good; deleted chats are no longer listed there since #109, so restoring a chat from the UI is still open |
 | 3 | **Follow-up suggestions** after each answer | 1–1.5 h | 21–22 Nov | |
-| 4 | **Idle sign-out** after 3 h | 1 h | 21–22 Nov | built 2026-12-24, tried in the browser |
+| 4 | **Idle sign-out** after 3 h | 1 h | 21–22 Nov | built 2026-12-24 (#123, `IDLE_SIGNOUT_MINUTES`, default 180), tried in the browser; not yet merged |
 | 5 | **"My usage" for everyone, KPI page for admins** | 2–3 h | 28–29 Nov | |
 | 6 | **Search across chats** (Postgres full-text) | 1.5–2 h | 28–29 Nov | |
 | 7 | **Edit a question and ask again** (earlier answers kept) | 2 h | 5–6 Dec | |
