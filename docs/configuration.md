@@ -50,3 +50,14 @@ Every image in [devops/docker-compose.yml](../devops/docker-compose.yml) is pinn
 The exception is **Ollama** (`ollama/ollama:latest`), on purpose: changing its image line makes the next `up` recreate Ollama, so pin it when you choose to recreate it anyway.
 
 To upgrade a service, change its line to the new version and digest (`docker buildx imagetools inspect <image>:<version>` shows the digest), one service at a time, then `docker compose -f devops/docker-compose.yml up -d --no-deps <service>`. Any changed image line recreates that service on the next `up`; OpenBao then needs `./auto-unseal.sh`.
+
+### NVIDIA GPU (optional)
+
+[devops/docker-compose.gpu.yml](../devops/docker-compose.gpu.yml) is an override that gives Ollama the host's NVIDIA GPU, for example on a GCP VM with a T4. A plain `up` doesn't load it, so hosts without a GPU are unaffected.
+
+1. Install the NVIDIA driver and the NVIDIA Container Toolkit, then run `sudo nvidia-ctk runtime configure --runtime=docker && sudo systemctl restart docker`.
+2. In that host's `.env` only, add `COMPOSE_FILE=devops/docker-compose.yml:devops/docker-compose.gpu.yml`.
+3. From the repo root, run `docker compose --env-file .env up -d`. A later `up` without the override recreates Ollama without the GPU.
+4. Ask a question in the chat, then check that `docker exec laptop-ollama ollama ps` shows `GPU` under `PROCESSOR`.
+
+Only Ollama uses the GPU; Open WebUI's reranker and Docling still run on the CPU.
