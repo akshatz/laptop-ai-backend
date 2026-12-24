@@ -82,7 +82,7 @@ button { padding: 0.45rem 1rem; cursor: pointer; font: inherit; }
 /* Pie slice colours, in this fixed order (dataviz reference palette, validated for colour blindness). */
 .price-chart { --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600; --series-5: #ee7fac; --series-6: #008a17; --series-7: #6a4ce2; --series-8: #ec4647; }
 @media (prefers-color-scheme: dark) { .price-chart { --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05; --series-5: #e24d8b; --series-6: #0aac23; --series-7: #9887ef; --series-8: #eb6263; } }
-.price-chart > .chart-note, .price-chart > .chart-types, .price-chart > .chart-line, .price-chart > .chart-pie, .price-chart > .chart-values { grid-column: 1 / -1; }
+.price-chart > .chart-note, .price-chart > .chart-types, .price-chart > .chart-line, .price-chart > .chart-pie, .price-chart > .chart-table, .price-chart > .chart-multi, .price-chart > .chart-columns, .price-chart > .chart-stack { grid-column: 1 / -1; }
 .chart-note { margin: 0 0 0.4rem; color: var(--muted); }
 .chart-types { display: flex; gap: 0.3rem; margin-bottom: 0.5rem; }
 .chart-types button { padding: 0.15rem 0.7rem; border: 1px solid var(--border); border-radius: 999px; background: none; color: inherit; font-size: 0.8rem; }
@@ -97,9 +97,28 @@ button { padding: 0.45rem 1rem; cursor: pointer; font: inherit; }
 .chart-pie { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
 .chart-pie svg { width: 180px; height: 180px; }
 .chart-pie path { stroke: var(--bg); stroke-width: 2; }
-.chart-values { list-style: none; margin: 0.3rem 0 0; padding: 0; }
-.chart-values li { display: flex; align-items: center; gap: 0.5rem; }
-.chart-values i { width: 0.7rem; height: 0.7rem; border-radius: 3px; flex: none; }
+.chart-stack-bar { display: flex; gap: 2px; height: 1.6rem; border-radius: 4px; overflow: hidden; }
+.chart-stack-bar span { flex-basis: 0; min-width: 3px; }
+.chart-stack p { margin: 0.3rem 0 0; }
+.chart-columns { display: flex; align-items: stretch; gap: 0.4rem; }
+.chart-column { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; text-align: center; overflow-wrap: anywhere; }
+.chart-column-value { min-height: 2.6em; display: flex; align-items: flex-end; font-size: 0.75rem; }
+.chart-column-track { position: relative; width: 100%; height: 160px; margin: 0.3rem 0; border-bottom: 1px solid var(--border); }
+.chart-column-bar { position: absolute; left: 50%; width: min(36px, 70%); transform: translateX(-50%); border-radius: 4px 4px 0 0; background: var(--accent); }
+.chart-column-bar.range { border-radius: 4px; opacity: 0.45; }
+.chart-column-base { position: absolute; left: 50%; width: 10px; height: 10px; margin: 0 0 -5px -5px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--bg); }
+.chart-multi svg { width: 100%; height: auto; }
+.chart-multi text { fill: var(--muted); font-size: 12px; }
+.chart-multi .grid { stroke: var(--border); }
+.chart-multi table { border-collapse: collapse; margin-top: 0.3rem; }
+.chart-multi th, .chart-multi td { padding: 0.1rem 0.7rem 0.1rem 0; text-align: right; font-weight: normal; }
+.chart-multi th:first-child { text-align: left; }
+.chart-multi th i { display: inline-block; width: 0.7rem; height: 0.7rem; border-radius: 3px; margin-right: 0.3rem; }
+.chart-table { justify-self: start; border-collapse: collapse; margin-top: 0.6rem; }
+.chart-table th, .chart-table td { padding: 0.15rem 1rem 0.15rem 0; text-align: right; font-weight: normal; border-bottom: 1px solid var(--border); }
+.chart-table th:first-child { text-align: left; }
+.chart-table thead th { color: var(--muted); }
+.chart-table i { display: inline-block; width: 0.7rem; height: 0.7rem; border-radius: 3px; margin-right: 0.4rem; }
 /* One grid for all rows, so every bar track is equally wide and on the same scale. */
 .price-chart { display: grid; grid-template-columns: minmax(3rem, max-content) minmax(4rem, 1fr) max-content; column-gap: 0.6rem; margin: 0.5rem 0 0; padding: 0.75rem; border: 1px solid var(--border); border-radius: 12px; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
 .price-chart figcaption { grid-column: 1 / -1; color: var(--muted); margin-bottom: 0.4rem; }

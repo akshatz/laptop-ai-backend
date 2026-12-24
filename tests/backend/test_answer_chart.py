@@ -97,3 +97,62 @@ def test_ranges_keep_their_unit(client, bullet):
     data = chart_data("\n".join(f"{bullet}{name}: {low}-{high} kcal" for name, low, high in dishes))
     assert data["suffix"] == "kcal"
     assert _points(data) == [(name, low, high, None) for name, low, high in dishes]
+
+
+def test_times_a_week(client):
+    from answer_chart import chart_data
+
+    # As the model answered on 2026-12-24.
+    data = chart_data("""Idli: 1-2 days a week (as a special treat or on weekends)
+Poha: 2-3 days a week (as a lighter option, but still with mindful portion control)
+Vada Pav: 1 day per week (as an occasional treat)""")
+    assert data["suffix"] == "days a week"
+    assert _points(data) == [("Idli", 1, 2, None), ("Poha", 2, 3, None), ("Vada Pav", None, None, 1)]
+
+
+@pytest.mark.parametrize("question, asked", [
+    ("Show a graph of calories", True),
+    ("Plot rainfall by month", True),
+    ("Represent it graphically", True),
+    ("Give me a recipe for poha", False),
+])
+async def test_asking_for_a_graph_tells_the_model_how_to_list_it(client, signed_in, chain, vector_store, question, asked):
+    from answer_chart import CHART_HINT
+
+    chat_id = (await client.post("/chats", json={"title": "New Chat", "model_id": "llama3.2"})).json()["id"]
+    await client.post(f"/chats/{chat_id}/messages", json={"content": question})
+    assert (CHART_HINT in chain.calls[-1]["input"]) is asked
+
+
+def test_plain_numbers_and_trailing_words(client):
+    from answer_chart import chart_data
+
+    plan = chart_data("Here is a plan:\n\nIdli: 2\nDosa: 1\nPoha: 3\nParatha: 1\nVada Pav: 0")
+    assert [p["base"] for p in plan["points"]] == [2, 1, 3, 1, 0]
+    dals = chart_data("\n".join(f"{name} dal: {n} grams of protein per 100 grams"
+                                for name, n in (("Lentil", 18.2), ("Chickpea", 21.3), ("Toor", 17.1))))
+    assert dals["suffix"] == "g" and [p["base"] for p in dals["points"]] == [18.2, 21.3, 17.1]
+
+
+WEEKS = """| Week | Poha | Idli | Notes |
+|---|---:|---:|---|
+| **Week 1** | 3 | 2 | easy |
+| Week 2 | 2 | 3 | busy |
+| Total | 5 | 5 | |
+"""
+
+
+def test_table_with_several_number_columns(client):
+    from answer_chart import chart_data
+
+    data = chart_data(WEEKS)
+    assert data["series"] == ["Poha", "Idli"]
+    assert [(p["label"], p["values"]) for p in data["points"]] == [("Week 1", [3, 2]), ("Week 2", [2, 3])]
+
+
+def test_only_columns_in_one_unit_are_combined(client):
+    from answer_chart import chart_data
+
+    data = chart_data("| Year | Sales | Profit | Growth |\n|---|---|---|---|\n"
+                      "| 2025 | ₹10 | ₹2 | 5% |\n| 2026 | ₹12 | ₹3 | 9% |")
+    assert (data["prefix"], data["series"]) == ("₹", ["Sales", "Profit"])
