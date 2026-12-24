@@ -127,10 +127,13 @@ class ChartPoint(BaseModel):
     low: Optional[float] = None
     high: Optional[float] = None
     base: Optional[float] = None
+    # One per name in AnswerChart.series, when the answer had a table with several number columns.
+    values: List[float] = []
 
 class AnswerChart(BaseModel):
     prefix: str = ""
     suffix: str = ""
+    series: List[str] = []
     points: List[ChartPoint]
 
 class MessageResponse(BaseModel):

@@ -29,7 +29,9 @@ export interface WebSource {
 export interface AnswerChart {
   prefix: string;
   suffix: string;
-  points: { label: string; low: number | null; high: number | null; base: number | null }[];
+  // Column names when the answer had a table with several number columns (then points have `values`).
+  series?: string[];
+  points: { values?: number[]; label: string; low: number | null; high: number | null; base: number | null }[];
 }
 
 export interface Message {

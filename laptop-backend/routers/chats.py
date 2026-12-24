@@ -13,6 +13,7 @@ from langchain_core.messages import AIMessage, HumanMessage
 from sqlalchemy import and_, case, delete, exists, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased, defer
+import answer_chart
 import chat_service
 import db
 import file_text
@@ -661,6 +662,8 @@ async def _generate(chat: UserChatModel, question: str, history: list,
               else "Writing the answer…")
     chain = chat_service.build_rag_chat_chain(chat.model_id, sources_only=strict)
     asked = question + web_search.OUTLOOK_HINT if web_results and web_search.is_outlook(question) else question
+    if answer_chart.wants_chart(question):
+        asked += answer_chart.CHART_HINT
     inputs = {"history": history, "input": asked, "context": context, "today": date.today().isoformat()}
     try:
         if on_token is None:

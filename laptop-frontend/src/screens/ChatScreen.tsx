@@ -588,7 +588,8 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
                   )}
                   <div data-index={i} className={'msg ' + m.role + (m.id && m.id === regenerating && !partial ? ' regenerating' : '') + (latest ? '' : ' earlier')}>
                     <div className="bubble">{m.id && m.id === regenerating && partial ? partial : shown.content}</div>
-                    {latest && m.chart && !(m.id === regenerating && partial) && <AnswerChartView chart={m.chart} />}
+                    {latest && m.chart && !(m.id === regenerating && partial) && <AnswerChartView chart={m.chart}
+                      question={messages.slice(0, i).reverse().find(x => x.role === 'user')?.content ?? ''} />}
                     {m.id && m.id === regenerating && !partial && step && <div className="sources">{step}</div>}
                     {m.role === 'user' && (
                       <div className="msg-actions">
