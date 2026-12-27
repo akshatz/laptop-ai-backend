@@ -1,4 +1,5 @@
 """web_search.about_market: company and market questions searched without asking the model."""
+import web_search
 import pytest
 
 BEL = "How do you see BEL over next 5 years in a graph?"
@@ -56,7 +57,8 @@ async def test_outlook_questions_search_general_pages_first(client, monkeypatch,
 
     async def searxng(params):
         asked.append({k: v for k, v in params.items() if k != "q"})
-        return [{"url": "https://x", "title": "T", "content": "c"}]
+        # Three results about the subject: enough to stop at the first search.
+        return [{"url": f"https://x/{i}", "title": params["q"], "content": "c"} for i in range(3)]
 
     async def query(question, previous=None):
         return question
@@ -69,3 +71,18 @@ async def test_outlook_questions_search_general_pages_first(client, monkeypatch,
     monkeypatch.setattr(web_search, "with_pages", no_pages)
     await web.real_search(question)
     assert asked == [first]
+
+
+async def test_news_about_another_subject_does_not_end_the_search(client, monkeypatch, web):
+    async def query(question, previous=None):
+        return "Vadodara Municipal Corp Bond"
+
+    async def searxng(params):
+        if params.get("categories") == "news":
+            return [{"url": "https://example.test/b", "title": "Bengaluru municipal corporation bond"}]
+        return [{"url": "https://example.test/v", "title": "Vadodara Municipal Corporation bonds"}]
+
+    monkeypatch.setattr(web_search, "search_query", query)
+    monkeypatch.setattr(web_search, "_searxng", searxng)
+    monkeypatch.setattr(web_search, "FETCH_PAGES", 0)
+    assert [r["url"] for r in await web.real_search("x")] == ["https://example.test/v"]

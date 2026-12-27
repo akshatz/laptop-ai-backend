@@ -186,21 +186,44 @@ def is_outlook(question: str) -> bool:
     return bool(_OUTLOOK.search(question))
 
 
+# Words that say what kind of answer is wanted, not what it is about: a result needn't contain them.
+_GENERIC = _FILLER | {"analysis", "close", "current", "details", "forecast", "future", "headlines", "latest",
+                      "live", "news", "next", "outlook", "price", "prices", "recent", "share", "shares", "stock",
+                      "stocks", "today", "today's", "todays", "tomorrow", "top", "update", "updates", "week",
+                      "month", "year", "years", "yesterday"}
+# A search stops widening once it has this many results about the subject.
+ENOUGH_RESULTS = 3
+
+
+def _about(result: dict, query: str) -> bool:
+    """Whether a result mentions every distinctive word of the query (by its first 5 letters, so
+    "Corp" finds "Corporation"). Without it, fresh news on other cities' bonds hid older pages on
+    Vadodara's."""
+    words = [w for w in re.findall(r"[^\W\d_][\w'&-]+", query.lower()) if w not in _GENERIC]
+    text = " ".join(str(result.get(k) or "") for k in ("title", "content", "url")).lower()
+    return all(w[:5] in text for w in words)
+
+
 async def search(question: str, previous: str | None = None) -> list[dict]:
     """Top results as {title, url, content, published}; empty on any error. The freshest news
-    first (last day, then last month), general web results when there is no news; `published` is
-    the day a source came out (YYYY-MM-DD) or None."""
+    first (last day, then last month), then general web results, going on until enough results are
+    about the subject (_about); if none are, the first that returned anything. `published` is the
+    day a source came out (YYYY-MM-DD) or None."""
     query = await search_query(question, previous)
-    raw = []
+    raw, first = {}, []
     searches = [{"categories": "news", "time_range": "day"}, {"categories": "news", "time_range": "month"}, {}]
     if is_outlook(question):
         searches.insert(0, searches.pop())
     for params in searches:
-        raw = await _searxng({"q": query, **params})
-        if raw:
+        found = await _searxng({"q": query, **params})
+        first = first or found
+        for r in found:
+            if _about(r, query):
+                raw.setdefault(r.get("url"), r)
+        if len(raw) >= ENOUGH_RESULTS:
             break
     results = []
-    for r in raw:
+    for r in list(raw.values()) or first:
         if r.get("url") and (r.get("content") or r.get("title")):
             results.append({"title": r.get("title", ""), "url": r["url"], "content": r.get("content", ""),
                             "published": _day(r.get("publishedDate"))})

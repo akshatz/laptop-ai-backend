@@ -7,8 +7,9 @@ import react from '@vitejs/plugin-react';
 // backend's address is looked up per request, so recreating it needs nothing here.
 export default defineConfig({
   plugins: [react()],
+  // The unminified build: Vite's dev server can't parse its prepared copy of the minified one.
   // Loaded only with the first chart: prepared at start, or the page would reload at that moment.
-  optimizeDeps: { include: ['plotly.js-basic-dist-min'] },
+  optimizeDeps: { include: ['plotly.js-basic-dist'] },
   server: {
     host: true,
     port: 8012,

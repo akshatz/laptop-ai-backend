@@ -20,6 +20,7 @@ export interface Chat {
   title: string;
   model_id: string;
   created_at: string;
+  answering?: boolean;
 }
 
 export interface WebSource {

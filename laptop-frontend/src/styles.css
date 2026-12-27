@@ -325,3 +325,6 @@ button.link { background: none; border: none; padding: 0; color: var(--accent); 
 .suggestion, .follow-ups .suggestion { border-color: color-mix(in srgb, #4f7cff 55%, transparent); background: color-mix(in srgb, #4f7cff 14%, transparent); }
 .suggestion:hover, .follow-ups .suggestion:hover { background: color-mix(in srgb, #4f7cff 28%, transparent); }
 .chart-plot { width: 100%; }
+.history-item .chat-dot { display: inline-block; width: 0.55rem; height: 0.55rem; margin-right: 0.4rem; border-radius: 50%; background: #16a34a; }
+.history-item .chat-dot.answering { background: #f59e0b; animation: pulse 1.2s ease-in-out infinite; }
+.history-item .chat-dot.failed { background: #dc2626; }

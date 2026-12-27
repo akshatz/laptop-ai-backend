@@ -95,7 +95,8 @@ async def test_search_tries_the_last_day_first(monkeypatch, web):
     async def fake_searxng(params):
         calls.append(params)
         return [] if params.get("time_range") == "day" else [
-            {"url": "https://x", "title": "T", "content": "c", "publishedDate": "2026-10-19T08:00:00"}]
+            {"url": f"https://x/{i}", "title": "Sensex", "content": "c", "publishedDate": "2026-10-19T08:00:00"}
+            for i in range(3)]
 
     async def fake_query(question, previous=None):
         return question
