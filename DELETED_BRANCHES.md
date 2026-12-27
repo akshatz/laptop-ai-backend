@@ -146,6 +146,7 @@ For a branch with two PRs, the last commit belongs to the later one.
 | `docs/roadmap-after-128` | `6b69888129981b5d4e6b6d2825a370a5d2a8b9a7` | #129 | 2026-12-27 | 2026-12-27 | ROADMAP, PLAN: #126 and #128 are merged |
 | `feat/search-chats` | `b080a3ad4cd13a7b730df50690a4d1e776dc5ac8` | #130 | 2026-12-27 | 2026-12-27 | Search across chats, comparison searches, HTML uploads |
 | `fix/deleted-branch-dates` | `57d6c11d9303d45057b35fe96cfec21f1bc463eb` | #131 | 2026-12-27 | 2026-12-27 | Deleted branches: take a missing deletion date from the pull request |
+| `feat/edit-question` | `14d96d222b4012c235eebc90936f3828e1598e15` | #132 | 2026-12-27 | 2026-12-27 | Edit a question and ask again |
 <!-- deleted-branches:end -->
 
 ## Updating this list
