@@ -1,4 +1,4 @@
-# Year-end plan, 25–31 December 2026
+# Year-end plan, 25 December 2026 – 1 January 2027
 
 The remaining Open WebUI replacement work from [ROADMAP.md](ROADMAP.md), at about 3 hours a day. Estimates are the roadmap's and include testing in the browser.
 
@@ -6,11 +6,12 @@ The remaining Open WebUI replacement work from [ROADMAP.md](ROADMAP.md), at abou
 |---|---|---|---|
 | Fri 25 Dec | Button to restore deleted chats; follow-up suggestions; check that Stop (■) works | 2–2.5 h | Merged 27 Dec (#126); browser checks (restore, Stop) pending |
 | Sat 26 Dec | Search across chats; edit a question and ask again | 3.5–4 h | Built 27 Dec: search (#130) and edit a question (#132) merged; browser checks pending |
-| Sun 27 Dec | "My usage" for everyone, KPI page for admins | 2–3 h | |
-| Mon 28 Dec | Knowledge shared across chats; start model-graded evals to run overnight (LLM step 3) | 3–4 h | |
-| Tue 29 Dec | Banners, per-user permissions, groups | 3–4 h | |
+| Sun 27 Dec | "My usage" for everyone, KPI page for admins | 2–3 h | Not started; moved to Mon 28 |
+| Mon 28 Dec | Set up model-graded evals (LLM step 3) and run them overnight; "My usage" and KPI page; knowledge shared across chats if there is time (likeliest to slip) | 5–7 h | |
+| Tue 29 Dec | Banners, per-user permissions, groups; read the eval results | 3–4 h | |
 | Wed 30 Dec | Move Open WebUI chats and feedback across (back up first) | 2–4 h | |
-| Thu 31 Dec | Spare day: bugs, family feedback, check the eval results | – | |
+| Thu 31 Dec | Browser checks, bugs, family feedback | – | |
+| Fri 1 Jan | LLM tracing (step 4), if working that day | – | |
 
 ## Each day
 
@@ -21,5 +22,5 @@ The remaining Open WebUI replacement work from [ROADMAP.md](ROADMAP.md), at abou
 ## Notes
 
 - If the leave is shorter, move permissions and the data move to January.
-- LLM steps 4–10 are not part of this plan.
+- LLM steps 5–10 are not part of this plan; take them one at a time on later weekends.
 - Let the family use laptop-frontend for a week or two before removing Open WebUI.
