@@ -811,7 +811,6 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
                   const lastQuestion = m.role === 'user' && !messages.slice(i + 1).some(x => x.role === 'user');
                   // Edited: an earlier answer replied to different wording.
                   const edited = !!reply?.earlier_versions?.some(v => v.question && v.question !== m.content);
-                  const editsLeft = maxRegenerations === 0 || (reply?.regenerations ?? 0) < maxRegenerations;
                   const flip = (to: number) => m.id && setVersionShown(v => ({ ...v, [m.id!]: to }));
                   // A time stamp above the first message and between two messages 30 minutes or more apart.
                   const prev = i > 0 ? messages[i - 1].created_at : undefined;
@@ -856,7 +855,7 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
                         )}
                         <button type="button" className="copy" onClick={() => copyMessage(shown, i)}
                           title="Copy question" aria-label="Copy question">{copied === i ? '✓ Copied' : '⧉ Copy'}</button>
-                        {lastQuestion && m.id && editing?.index !== i && editsLeft && (
+                        {lastQuestion && m.id && editing?.index !== i && (
                           <button type="button" className="copy" disabled={busy}
                             onClick={() => setEditing({ index: i, text: m.content })}
                             title="Edit and ask again" aria-label="Edit question">Edit</button>

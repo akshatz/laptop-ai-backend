@@ -396,14 +396,19 @@ async def test_editing_the_latest_question(client, chat_id, chain, vector_store)
 
     assert response.status_code == 200
     body = response.json()
-    assert body["id"] == answer["id"] and body["content"] == "Gandhinagar" and body["regenerations"] == 2
+    assert body["id"] == answer["id"] and body["content"] == "Gandhinagar" and body["regenerations"] == 0
     # Both replaced answers keep the question they replied to.
     assert [v["question"] for v in body["earlier_versions"]] == ["Capital of Gujrat?"] * 2
     assert chain.calls[-1]["input"] == "Capital of Gujarat?" and chain.calls[-1]["history"] == []
     stored = (await client.get(f"/chats/{chat_id}/messages")).json()
     assert [m["content"] for m in stored] == ["Capital of Gujarat?", "Gandhinagar"]
-    # The limit on answers per question covers edits.
-    assert (await client.post(url, json={"content": "Again?"})).status_code == 409
+    # Edits aren't limited, and the new wording has its own regenerations.
+    regenerate = f"/chats/{chat_id}/messages/{answer['id']}/regenerate"
+    for _ in range(2):
+        assert (await client.post(regenerate)).status_code == 200
+    assert (await client.post(regenerate)).status_code == 409
+    assert (await client.post(url, json={"content": "Again?"})).status_code == 200
+    assert (await client.post(regenerate)).status_code == 200
 
 
 async def test_only_the_latest_question_can_be_edited(client, chat_id, chain, vector_store):
