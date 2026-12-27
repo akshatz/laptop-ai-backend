@@ -228,14 +228,6 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
   // missing = the latest.
   const [versionShown, setVersionShown] = useState<Record<string, number>>({});
   const [uploads, setUploads] = useState<UploadItem[]>([]);
-  // Follow-up questions are written after the answer, then stored with it. Optional: a failure
-  // shows nothing.
-  const suggest = (chatId: string, messageId?: string) => {
-    if (!messageId) return;
-    api.suggestions(chatId)
-      .then(follow_ups => setMessages(ms => ms.map(x => (x.id === messageId ? { ...x, follow_ups } : x))))
-      .catch(() => {});
-  };
   // Bumped when an embedding finishes, so the Documents list reloads.
   const [docsVersion, setDocsVersion] = useState(0);
   // The open chat's documents, shown as chips above the message box (replaced versions left out).
@@ -347,6 +339,21 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
     }, POLL_PENDING_MS);
     return () => clearInterval(timer);
   }, [waiting, chat?.id]);
+
+  // Follow-up questions for the latest answer, however it reached the page (sent from here, or
+  // picked up after a reload). Written after the answer and stored with it; a failure shows nothing.
+  const suggestedFor = useRef(new Set<string>());
+  useEffect(() => {
+    const last = messages[messages.length - 1];
+    if (!chat || busy || last?.role !== 'assistant' || !last.id || last.follow_ups?.length) return;
+    const key = `${last.id} ${last.created_at}`;
+    if (suggestedFor.current.has(key)) return;
+    suggestedFor.current.add(key);
+    const id = last.id;
+    api.suggestions(chat.id)
+      .then(follow_ups => setMessages(ms => ms.map(x => (x.id === id ? { ...x, follow_ups } : x))))
+      .catch(() => {});
+  }, [messages, busy, chat?.id]);
 
   // No auto-scroll to the end: put the anchored question at the top once, then leave the view
   // alone while the answer renders (the ↓ button jumps to the end).
@@ -487,7 +494,6 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
         api.messages(target.id)
           .then(stored => { if (shownChat.current === target.id) setMessages(stored); })
           .catch(() => {});
-        suggest(target.id, reply.id);
       }
     } catch (err) {
       markUnread(target.id, 'failed');
@@ -522,7 +528,6 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
       const reply = await api.regenerate(chat.id, m.id, receive(chat.id), report(chat.id));
       markUnread(chatId, outcomeOf(reply));
       setMessages(ms => ms.map(x => (x.id === m.id ? reply : x)));
-      suggest(chat.id, reply.id);
       setVersionShown(v => { const { [m.id!]: _, ...rest } = v; return rest; });
     } catch (err) {
       markUnread(chatId, 'failed');
@@ -554,7 +559,6 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
       const reply = await api.edit(chatId, question.id, content, receive(chatId), report(chatId));
       markUnread(chatId, outcomeOf(reply));
       setVersionShown(v => { const { [reply.id]: _, ...rest } = v; return rest; });
-      suggest(chatId, reply.id);
     } catch (err) {
       markUnread(chatId, 'failed');
       fail('Could not edit the question: ', err);
