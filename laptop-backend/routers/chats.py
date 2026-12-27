@@ -622,6 +622,7 @@ async def _generate(chat: UserChatModel, question: str, history: list,
     With `on_token`, the answer is streamed and each piece is passed to it; `found` is filled with
     web_searched/web_results as soon as they're known, so a stopped answer keeps its sources.
     Returns (answer, web_searched, web_results); 502 when Ollama can't be reached."""
+    _cancel_suggestions()
     on_status("Checking your documents…")
     try:
         retrieved_docs = await chat_service.vector_store.asimilarity_search(
@@ -687,6 +688,13 @@ async def _generate(chat: UserChatModel, question: str, history: list,
 _RUNNING: dict[uuid.UUID, asyncio.Task] = {}
 _JOBS: set[asyncio.Task] = set()
 STOPPED_REPLY = "(Stopped before an answer.)"
+# Follow-up suggestions being written. A new question cancels them all: on CPU they would
+# otherwise hold up its answer.
+_SUGGESTING: set[asyncio.Task] = set()
+
+def _cancel_suggestions() -> None:
+    for task in _SUGGESTING:
+        task.cancel()
 
 def _response(message: MessageModel, web_searched: bool, web_results: list[dict]) -> MessageResponse:
     return MessageResponse.model_validate(message).model_copy(update={
@@ -757,6 +765,27 @@ async def stop_answer(chat_id: uuid.UUID, user: UserModel = Depends(current_user
     if chat_id in _RUNNING:
         _RUNNING[chat_id].cancel()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+@router.post("/chats/{chat_id}/suggestions", response_model=List[str])
+async def suggest_questions(chat_id: uuid.UUID, user: UserModel = Depends(current_user),
+                            db: AsyncSession = Depends(get_db)):
+    """Follow-up questions for one of your chats' latest answer; not stored. Empty when turned
+    off, while the chat is being answered, or when a new question interrupts."""
+    chat = await _own_chat(chat_id, user, db)
+    if not chat_service.FOLLOW_UP_SUGGESTIONS or chat_id in _RUNNING:
+        return []
+    last = (await db.execute(
+        select(MessageModel).where(MessageModel.chat_id == chat_id)
+        .order_by(MessageModel.created_at.desc()).limit(2)
+    )).scalars().all()
+    if len(last) < 2 or last[0].role != "assistant" or last[1].role != "user" \
+            or last[0].content in (NO_SOURCES_REPLY, STOPPED_REPLY):
+        return []
+    task = asyncio.create_task(chat_service.suggest_follow_ups(chat.model_id, last[1].content, last[0].content))
+    _SUGGESTING.add(task)
+    task.add_done_callback(_SUGGESTING.discard)
+    await asyncio.wait([task])
+    return [] if task.cancelled() else task.result()
 
 @router.post("/chats/{chat_id}/messages", response_model=MessageResponse, status_code=status.HTTP_201_CREATED)
 async def send_message(chat_id: uuid.UUID, payload: MessageCreate, stream: bool = False,

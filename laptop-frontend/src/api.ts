@@ -226,6 +226,7 @@ export const api = {
   send: (chatId: string, content: string, model: string | undefined, onToken: (text: string) => void,
     onStatus: (text: string) => void) =>
     stream(`/chats/${chatId}/messages`, model ? { content, model } : { content }, onToken, onStatus),
+  suggestions: (chatId: string) => request<string[]>(`/chats/${chatId}/suggestions`, undefined, 'POST'),
   stop: (chatId: string) => request<void>(`/chats/${chatId}/stop`, undefined, 'POST'),
   feedback: (days: number) => request<FeedbackDashboard>(`/feedback?days=${days}`),
   regenerate: (chatId: string, messageId: string, onToken: (text: string) => void,

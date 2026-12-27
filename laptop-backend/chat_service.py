@@ -76,6 +76,41 @@ def build_rag_chat_chain(model: str, sources_only: bool = False):
         llm = ChatOllama(base_url=OLLAMA_BASE_URL, model=model, temperature=CHAT_TEMPERATURE)
     return (SOURCES_ONLY_PROMPT if sources_only else RAG_PROMPT) | llm
 
+# Follow-up questions offered under the latest answer (POST /chats/{id}/suggestions), written by a
+# local model after the answer (never a paid one). false = none.
+FOLLOW_UP_SUGGESTIONS = os.environ.get("FOLLOW_UP_SUGGESTIONS", "true").lower() not in ("false", "0", "no")
+FOLLOW_UP_PROMPT = """Question: {question}
+
+Answer: {answer}
+
+Write 3 short follow-up questions the user might ask next, one per line, each under 12 words and
+understandable on its own (name the subject, not "it"). Reply with the questions only."""
+
+def parse_follow_ups(text: str) -> list[str]:
+    """The questions in a model's reply: numbering, bullets, quotes and other lines dropped."""
+    questions = []
+    for line in text.splitlines():
+        line = re.sub(r"^\s*(?:\d+[.)]|[-*•])\s*", "", line).strip().strip('"*').strip()
+        if line.endswith("?") and len(line) <= 120 and line not in questions:
+            questions.append(line)
+    return questions[:3]
+
+async def suggest_follow_ups(model: str, question: str, answer: str) -> list[str]:
+    """Up to 3 next questions; [] when Ollama can't be reached."""
+    if is_cloud_model(model):
+        model = DEFAULT_CHAT_MODEL
+    prompt = FOLLOW_UP_PROMPT.format(question=question[:500], answer=answer[:1500])
+    try:
+        async with httpx.AsyncClient(base_url=OLLAMA_BASE_URL, timeout=60) as client:
+            response = await client.post("/api/generate", json={
+                "model": model, "prompt": prompt, "stream": False,
+                "options": {"temperature": 0.4, "num_predict": 100},
+            })
+            response.raise_for_status()
+    except httpx.HTTPError:
+        return []
+    return parse_follow_ups(response.json().get("response", ""))
+
 # Models offered in /ui's dropdown, comma-separated; a name without a tag means `:latest`.
 # Only chat models that fit in RAM: not embedding models, photo-ai (pictures; /ui sends text
 # only), codegemma (code) or gemma3:12b/smart-ai (~8 GB, don't fit next to the stack).

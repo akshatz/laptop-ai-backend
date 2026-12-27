@@ -130,6 +130,15 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
   // missing = the latest.
   const [versionShown, setVersionShown] = useState<Record<string, number>>({});
   const [uploads, setUploads] = useState<UploadItem[]>([]);
+  // Follow-up questions for the answer with this id (laptop-backend writes them after it).
+  const [followUps, setFollowUps] = useState<{ messageId: string; questions: string[] } | null>(null);
+  // Optional: a failure shows nothing.
+  const suggest = (chatId: string, messageId?: string) => {
+    if (!messageId) return;
+    api.suggestions(chatId)
+      .then(questions => setFollowUps({ messageId, questions }))
+      .catch(() => {});
+  };
   // Bumped when an embedding finishes, so the Documents list reloads.
   const [docsVersion, setDocsVersion] = useState(0);
   // The open chat's documents, shown as chips above the message box (replaced versions left out).
@@ -257,7 +266,7 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
     if (!box || !end) return;
     setShowDown(end.offsetTop - (box.scrollTop + box.clientHeight) > 40);
   }
-  useEffect(updateDown, [messages, busy, spacer, partial]);
+  useEffect(updateDown, [messages, busy, spacer, partial, followUps]);
 
   function scrollToEnd() {
     const box = scrollRef.current, end = endRef.current;
@@ -364,6 +373,7 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
         setChats(cs => cs.map(c => (c.id === target.id ? { ...c, ...updated, title: c.title } : c)));
       }
       setMessages(m => [...m, reply]);
+      suggest(target.id, reply.id);
     } catch (err) {
       fail('Failed to send message: ', err);
     } finally {
@@ -392,9 +402,11 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
     setStatus('');
     setSending(true);
     setRegenerating(m.id);
+    setFollowUps(null);
     try {
       const reply = await api.regenerate(chat.id, m.id, receive(chat.id), report(chat.id));
       setMessages(ms => ms.map(x => (x.id === m.id ? reply : x)));
+      suggest(chat.id, reply.id);
       setVersionShown(v => { const { [m.id!]: _, ...rest } = v; return rest; });
     } catch (err) {
       fail('Could not regenerate the answer: ', err);
@@ -655,6 +667,13 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
                   );
                 })}
                 {busy && !regenerating && <div className="msg assistant"><div className={'bubble' + (partial ? '' : ' typing')}>{partial || (waiting ? 'Still answering…' : step || 'Thinking…')}</div></div>}
+                {!busy && !chatFull && followUps && followUps.messageId === messages[messages.length - 1]?.id && (
+                  <div className="follow-ups" aria-label="Follow-up questions">
+                    {followUps.questions.map(q => (
+                      <button type="button" key={q} className="suggestion" onClick={() => ask(q)}>{q}</button>
+                    ))}
+                  </div>
+                )}
                 <div ref={endRef} />
                 {anchor !== null && <div aria-hidden="true" style={{ height: spacer }} />}
               </div>
