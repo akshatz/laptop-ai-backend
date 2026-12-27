@@ -16,8 +16,8 @@ export default function Plot({ figure }: { figure: Figure }) {
   useEffect(() => {
     const el = box.current!;
     let gone = false;
-    let plotly: typeof import('plotly.js-basic-dist-min').default | undefined;
-    import('plotly.js-basic-dist-min').then(({ default: library }) => {
+    let plotly: typeof import('plotly.js-basic-dist').default | undefined;
+    import('plotly.js-basic-dist').then(({ default: library }) => {
       if (gone) return;
       plotly = library;
       const background = getComputedStyle(document.body).backgroundColor;
