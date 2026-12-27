@@ -25,13 +25,13 @@ Already in laptop-frontend (2026-11-14, extended 2026-11-15): authentik sign-in,
 
 Added 2026-12-24, outside this table: web search for company and market questions and follow-ups, forecast answers for outlook questions, a chart of the figures in an answer (#121, #122: also column, stacked and multi-column table charts), and progress messages while an answer is prepared.
 
-Also built 2026-12-27, outside this table (same branch): web sources stored with each answer; charts built in Python with plotly, savable as PNG; the frontend served by Vite's development server instead of nginx; New chat usable while another chat is being answered.
+Also built 2026-12-27, outside this table (#126): web sources stored with each answer; charts built in Python with plotly, savable as PNG; the frontend served by Vite's development server instead of nginx; New chat usable while another chat is being answered. Then (#128): a sidebar dot for answering, unread and failed chats; a chime when an answer arrives while you're elsewhere; ↑/↓ for earlier questions; web search going past news that isn't about the question's subject; charts loading again under Vite.
 
 | # | Feature | Estimate | Weekend | Status |
 |---|---|---|---|---|
 | 1 | **Streaming answers** (send + regenerate, Stop button) | 3–4 h | 15 Nov | done 2026-12-24 (#119); Stop button not yet checked |
-| 2 | **Restore deleted chats** (soft delete with `deleted_at` instead of an archive table, restore endpoints, Deleted view) | 2 h | 21–22 Nov | built 2026-12-27: deleted chats are back in the Deleted view with Restore and Delete for good (branch `feat/restore-chats-follow-ups`, not merged; browser check pending) |
-| 3 | **Follow-up suggestions** after each answer | 1–1.5 h | 21–22 Nov | built 2026-12-27, stored with the answer (same branch) |
+| 2 | **Restore deleted chats** (soft delete with `deleted_at` instead of an archive table, restore endpoints, Deleted view) | 2 h | 21–22 Nov | built 2026-12-27: deleted chats are back in the Deleted view with Restore and Delete for good (#126; browser check pending) |
+| 3 | **Follow-up suggestions** after each answer | 1–1.5 h | 21–22 Nov | built 2026-12-27, stored with the answer (#126; browser check pending) |
 | 4 | **Idle sign-out** after 3 h | 1 h | 21–22 Nov | done 2026-12-24 (#123, `IDLE_SIGNOUT_MINUTES`, default 180) |
 | 5 | **"My usage" for everyone, KPI page for admins** | 2–3 h | 28–29 Nov | |
 | 6 | **Search across chats** (Postgres full-text) | 1.5–2 h | 28–29 Nov | |
