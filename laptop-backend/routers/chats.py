@@ -961,7 +961,8 @@ def _replace_answer(answer: MessageModel, content: str, web: dict) -> None:
 async def edit_question(chat_id: uuid.UUID, message_id: uuid.UUID, payload: QuestionEdit, stream: bool = False,
                         user: UserModel = Depends(current_user), db: AsyncSession = Depends(get_db)):
     """Changes the chat's latest question and answers it again. The new answer replaces the old one
-    in place, which stays readable with the question it answered. Counts as a regeneration."""
+    in place, which stays readable with the question it answered. Not limited by MAX_REGENERATIONS:
+    the new wording is a new question, with its own regenerations."""
     chat = await _own_chat(chat_id, user, db)
     _check_model_allowed(chat.model_id, user)
     _check_not_answering(chat_id)
@@ -974,11 +975,6 @@ async def edit_question(chat_id: uuid.UUID, message_id: uuid.UUID, payload: Ques
     question = messages[question_index]
     # None when the question never got an answer.
     answer = messages[question_index + 1] if question_index + 1 < len(messages) else None
-    if answer and MAX_REGENERATIONS and answer.regenerations >= MAX_REGENERATIONS:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=f"This answer was already regenerated {answer.regenerations} times.",
-        )
     history = _history(messages[:question_index])
     owner_id, answer_id = chat.user_id, answer.id if answer else None
 
@@ -991,6 +987,7 @@ async def edit_question(chat_id: uuid.UUID, message_id: uuid.UUID, payload: Ques
         if current:
             old = asked.content
             _replace_answer(current, content, web)
+            current.regenerations = 0
             current.earlier_versions = [{**v, "question": v.get("question") or old}
                                         for v in current.earlier_versions]
         else:

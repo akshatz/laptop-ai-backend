@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <rect width="32" height="32" rx="7" fill="#2f5fd0"/>
+  <!-- a speech bubble on a laptop -->
+  <rect x="7" y="7" width="18" height="14" rx="2" fill="#fff"/>
+  <path d="M11 11h10v5h-5l-3 3v-3h-2z" fill="#2f5fd0"/>
+  <path d="M4 23h24v1a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" fill="#fff"/>
+</svg>
