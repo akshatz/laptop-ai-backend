@@ -32,7 +32,7 @@ interface Props {
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('') || '?';
 
 type View = 'chat' | 'documents' | 'library' | 'versions' | 'feedback' | 'sessions' | 'trash';
-type Shown = Pick<Message, 'role' | 'content' | 'web_searched' | 'web_sources' | 'chart'> & Partial<Pick<Message, 'id' | 'feedback' | 'regenerations' | 'created_at' | 'earlier_versions'>>;
+type Shown = Pick<Message, 'role' | 'content' | 'web_searched' | 'web_sources' | 'follow_ups' | 'chart'> & Partial<Pick<Message, 'id' | 'feedback' | 'regenerations' | 'created_at' | 'earlier_versions'>>;
 
 // The open screen and chat live in the URL hash (#/chat/<id>, #/documents, #/library, #/versions,
 // #/feedback, #/sessions; empty = Home), so a reload, Back/Forward or a copied link keeps them.
@@ -132,13 +132,12 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
   // missing = the latest.
   const [versionShown, setVersionShown] = useState<Record<string, number>>({});
   const [uploads, setUploads] = useState<UploadItem[]>([]);
-  // Follow-up questions for the answer with this id (laptop-backend writes them after it).
-  const [followUps, setFollowUps] = useState<{ messageId: string; questions: string[] } | null>(null);
-  // Optional: a failure shows nothing.
+  // Follow-up questions are written after the answer, then stored with it. Optional: a failure
+  // shows nothing.
   const suggest = (chatId: string, messageId?: string) => {
     if (!messageId) return;
     api.suggestions(chatId)
-      .then(questions => setFollowUps({ messageId, questions }))
+      .then(follow_ups => setMessages(ms => ms.map(x => (x.id === messageId ? { ...x, follow_ups } : x))))
       .catch(() => {});
   };
   // Bumped when an embedding finishes, so the Documents list reloads.
@@ -270,7 +269,7 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
     if (!box || !end) return;
     setShowDown(end.offsetTop - (box.scrollTop + box.clientHeight) > 40);
   }
-  useEffect(updateDown, [messages, busy, spacer, partial, followUps]);
+  useEffect(updateDown, [messages, busy, spacer, partial]);
 
   function scrollToEnd() {
     const box = scrollRef.current, end = endRef.current;
@@ -406,7 +405,6 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
     setStatus('');
     setSending(true);
     setRegenerating(m.id);
-    setFollowUps(null);
     try {
       const reply = await api.regenerate(chat.id, m.id, receive(chat.id), report(chat.id));
       setMessages(ms => ms.map(x => (x.id === m.id ? reply : x)));
@@ -671,13 +669,6 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
                   );
                 })}
                 {busy && !regenerating && <div className="msg assistant"><div className={'bubble' + (partial ? '' : ' typing')}>{partial || (waiting ? 'Still answering…' : step || 'Thinking…')}</div></div>}
-                {!busy && !chatFull && followUps && followUps.messageId === messages[messages.length - 1]?.id && (
-                  <div className="follow-ups" aria-label="Follow-up questions">
-                    {followUps.questions.map(q => (
-                      <button type="button" key={q} className="suggestion" onClick={() => ask(q)}>{q}</button>
-                    ))}
-                  </div>
-                )}
                 <div ref={endRef} />
                 {anchor !== null && <div aria-hidden="true" style={{ height: spacer }} />}
               </div>
@@ -695,6 +686,13 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
               </div>
             ) : (
             <form onSubmit={send} className="composer">
+              {!busy && !!messages[messages.length - 1]?.follow_ups?.length && (
+                <div className="follow-ups" aria-label="Follow-up questions">
+                  {messages[messages.length - 1].follow_ups!.map(q => (
+                    <button type="button" key={q} className="suggestion" onClick={() => ask(q)}>{q}</button>
+                  ))}
+                </div>
+              )}
               <div className="composer-box">
                 {(chatDocs.length > 0 || uploads.some(u => u.status === 'uploading')) && (
                   <div className="attachments" aria-label="Documents in this chat">

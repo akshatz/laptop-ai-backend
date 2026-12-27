@@ -2,7 +2,7 @@ import os
 import uuid
 from datetime import datetime
 from typing import List, Literal, Optional
-from pydantic import BaseModel, EmailStr, Field, computed_field
+from pydantic import BaseModel, EmailStr, Field, computed_field, field_validator
 
 from answer_chart import chart_data
 
@@ -151,9 +151,15 @@ class MessageResponse(BaseModel):
     feedback_comment: Optional[str] = None
     regenerations: int = 0
     earlier_versions: Optional[List[AnswerVersion]] = None
-    # Only on the answer POST /chats/{id}/messages returns; not stored.
     web_searched: bool = False
     web_sources: List[WebSource] = []
+    follow_ups: List[str] = []
+
+    # NULL in the database: questions, and answers from before these were stored.
+    @field_validator("web_searched", "web_sources", "follow_ups", mode="before")
+    @classmethod
+    def _stored_null(cls, value, info):
+        return cls.model_fields[info.field_name].get_default() if value is None else value
 
     # Read from the text each time (answer_chart.py), so nothing extra is stored.
     @computed_field

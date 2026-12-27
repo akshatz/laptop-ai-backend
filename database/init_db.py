@@ -78,6 +78,11 @@ class MessageModel(Base):
     # Answers only: the versions Regenerate replaced, oldest first ({content, feedback, created_at}),
     # so they can still be read.
     earlier_versions: Mapped[Optional[list]] = mapped_column(JSON, nullable=True)
+    # Answers only: whether the web was searched, the sources used ({title, url}) and the suggested
+    # follow-up questions, so they're still there after a reload.
+    web_searched: Mapped[Optional[bool]] = mapped_column(Boolean, nullable=True)
+    web_sources: Mapped[Optional[list]] = mapped_column(JSON, nullable=True)
+    follow_ups: Mapped[Optional[list]] = mapped_column(JSON, nullable=True)
 
 class ChatDocumentModel(Base):
     """A file (or pasted text) added to a chat as context, kept so every signed-in user can see and open it."""

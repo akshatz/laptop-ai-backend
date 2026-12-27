@@ -23,7 +23,7 @@ from models import ChatDocumentModel, MessageModel, UserChatModel, UserModel
 from sessions import current_user
 from schemas import (
     MAX_DOCUMENTS_PER_INGEST, ChatCreate, ChatDocumentResponse, ChatResponse, DocumentIngest, DocumentIngestResponse,
-    DeletedChat, DeletedDocument, DocumentItem, FeedbackDashboard, TrashResponse, UploadedDocument, FeedbackItem, FeedbackModelStats, MessageCreate, MessageFeedback, MessageResponse, WebSource,
+    DeletedChat, DeletedDocument, DocumentItem, FeedbackDashboard, TrashResponse, UploadedDocument, FeedbackItem, FeedbackModelStats, MessageCreate, MessageFeedback, MessageResponse,
 )
 
 router = APIRouter()
@@ -696,11 +696,10 @@ def _cancel_suggestions() -> None:
     for task in _SUGGESTING:
         task.cancel()
 
-def _response(message: MessageModel, web_searched: bool, web_results: list[dict]) -> MessageResponse:
-    return MessageResponse.model_validate(message).model_copy(update={
-        "web_searched": web_searched,
-        "web_sources": [WebSource(title=r["title"], url=r["url"]) for r in web_results],
-    })
+def _web_fields(web_searched: bool, web_results: list[dict]) -> dict:
+    """An answer's web search, as stored with it."""
+    return {"web_searched": web_searched,
+            "web_sources": [{"title": r["title"], "url": r["url"]} for r in web_results]}
 
 def _check_not_answering(chat_id: uuid.UUID) -> None:
     if chat_id in _RUNNING:
@@ -709,7 +708,7 @@ def _check_not_answering(chat_id: uuid.UUID) -> None:
 def _stream(chat: UserChatModel, question: str, history: list, save, rejected=None) -> StreamingResponse:
     """_generate as NDJSON lines: {"type": "status", "text": …} for each step (searching, writing),
     {"type": "token", "text": …} as the model writes, then
-    {"type": "done", "message": …} or {"type": "error", "detail": …}. `save(session, content)`
+    {"type": "done", "message": …} or {"type": "error", "detail": …}. `save(session, content, web)`
     stores the answer and returns the message. A stopped answer is saved with the text so far
     (content "" when there was none yet)."""
     queue: asyncio.Queue = asyncio.Queue()
@@ -731,8 +730,8 @@ def _stream(chat: UserChatModel, question: str, history: list, save, rejected=No
             await asyncio.wait([generation])
             content = "".join(parts) if generation.cancelled() else generation.result()[0]
             async with db.AsyncSessionLocal() as session:
-                message = await save(session, content)
-                reply = _response(message, found["web_searched"], found["web_results"])
+                message = await save(session, content, _web_fields(**found))
+                reply = MessageResponse.model_validate(message)
             queue.put_nowait({"type": "done", "message": reply.model_dump(mode="json")})
         except HTTPException as exc:
             queue.put_nowait({"type": "error", "detail": exc.detail})
@@ -769,7 +768,7 @@ async def stop_answer(chat_id: uuid.UUID, user: UserModel = Depends(current_user
 @router.post("/chats/{chat_id}/suggestions", response_model=List[str])
 async def suggest_questions(chat_id: uuid.UUID, user: UserModel = Depends(current_user),
                             db: AsyncSession = Depends(get_db)):
-    """Follow-up questions for one of your chats' latest answer; not stored. Empty when turned
+    """Follow-up questions for one of your chats' latest answer, stored with it. Empty when turned
     off, while the chat is being answered, or when a new question interrupts."""
     chat = await _own_chat(chat_id, user, db)
     if not chat_service.FOLLOW_UP_SUGGESTIONS or chat_id in _RUNNING:
@@ -781,11 +780,21 @@ async def suggest_questions(chat_id: uuid.UUID, user: UserModel = Depends(curren
     if len(last) < 2 or last[0].role != "assistant" or last[1].role != "user" \
             or last[0].content in (NO_SOURCES_REPLY, STOPPED_REPLY):
         return []
-    task = asyncio.create_task(chat_service.suggest_follow_ups(chat.model_id, last[1].content, last[0].content))
+    answer, asked = last[0], last[1].content
+    if answer.follow_ups:
+        return answer.follow_ups
+    task = asyncio.create_task(chat_service.suggest_follow_ups(chat.model_id, asked, answer.content))
     _SUGGESTING.add(task)
     task.add_done_callback(_SUGGESTING.discard)
     await asyncio.wait([task])
-    return [] if task.cancelled() else task.result()
+    questions = [] if task.cancelled() else task.result()
+    if questions:
+        # Not if the answer was regenerated meanwhile.
+        await db.execute(update(MessageModel).where(
+            MessageModel.id == answer.id, MessageModel.regenerations == answer.regenerations
+        ).values(follow_ups=questions))
+        await db.commit()
+    return questions
 
 @router.post("/chats/{chat_id}/messages", response_model=MessageResponse, status_code=status.HTTP_201_CREATED)
 async def send_message(chat_id: uuid.UUID, payload: MessageCreate, stream: bool = False,
@@ -844,9 +853,9 @@ async def send_message(chat_id: uuid.UUID, payload: MessageCreate, stream: bool 
     if stream:
         owner_id = chat.user_id
 
-        async def save(session: AsyncSession, content: str) -> MessageModel:
+        async def save(session: AsyncSession, content: str, web: dict) -> MessageModel:
             message = MessageModel(chat_id=chat_id, user_id=owner_id, role="assistant",
-                                   content=content or STOPPED_REPLY)
+                                   content=content or STOPPED_REPLY, **web)
             session.add(message)
             await session.execute(update(UserChatModel).where(UserChatModel.id == chat_id)
                                   .values(updated_at=datetime.utcnow()))
@@ -863,24 +872,24 @@ async def send_message(chat_id: uuid.UUID, payload: MessageCreate, stream: bool 
         user_id=chat.user_id,
         role="assistant",
         content=content,
+        **_web_fields(web_searched, web_results),
     )
     db.add(assistant_message)
     chat.updated_at = datetime.utcnow()
     await db.commit()
     await db.refresh(assistant_message)
 
-    return MessageResponse.model_validate(assistant_message).model_copy(update={
-        "web_searched": web_searched,
-        "web_sources": [WebSource(title=r["title"], url=r["url"]) for r in web_results],
-    })
+    return assistant_message
 
-def _replace_answer(answer: MessageModel, content: str) -> None:
+def _replace_answer(answer: MessageModel, content: str, web: dict) -> None:
     """Puts a regenerated `content` in place of `answer`'s, keeping the replaced version."""
     # Keep the replaced version readable (the ‹ › pager under the answer).
     answer.earlier_versions = [*(answer.earlier_versions or []), {
         "content": answer.content, "feedback": answer.feedback, "created_at": answer.created_at.isoformat(),
     }]
     answer.content = content
+    answer.web_searched, answer.web_sources = web["web_searched"], web["web_sources"]
+    answer.follow_ups = None
     answer.created_at = datetime.now(timezone.utc)
     answer.feedback = None
     answer.feedback_comment = None
@@ -918,11 +927,11 @@ async def regenerate_answer(chat_id: uuid.UUID, message_id: uuid.UUID, stream: b
     # A 👎 (and its comment) tells the new answer what was wrong with this one.
     rejected = (answer.content, answer.feedback_comment) if answer.feedback == -1 else None
     if stream:
-        async def save(session: AsyncSession, content: str) -> MessageModel:
+        async def save(session: AsyncSession, content: str, web: dict) -> MessageModel:
             current = await session.get(MessageModel, message_id)
             # Stopped before any text: the old answer stays, and no regeneration is used up.
             if content:
-                _replace_answer(current, content)
+                _replace_answer(current, content, web)
                 await session.execute(update(UserChatModel).where(UserChatModel.id == chat_id)
                                       .values(updated_at=datetime.utcnow()))
                 await session.commit()
@@ -933,11 +942,8 @@ async def regenerate_answer(chat_id: uuid.UUID, message_id: uuid.UUID, stream: b
 
     content, web_searched, web_results = await _generate(chat, messages[question_index].content, history, rejected)
 
-    _replace_answer(answer, content)
+    _replace_answer(answer, content, _web_fields(web_searched, web_results))
     chat.updated_at = datetime.utcnow()
     await db.commit()
     await db.refresh(answer)
-    return MessageResponse.model_validate(answer).model_copy(update={
-        "web_searched": web_searched,
-        "web_sources": [WebSource(title=r["title"], url=r["url"]) for r in web_results],
-    })
+    return answer

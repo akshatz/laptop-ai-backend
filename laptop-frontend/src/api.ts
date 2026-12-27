@@ -42,6 +42,8 @@ export interface Message {
   content: string;
   web_searched?: boolean;
   web_sources?: WebSource[];
+  // Latest answers only: suggested next questions.
+  follow_ups?: string[];
   // Answers only, when they list prices for two or more years.
   chart?: AnswerChart | null;
   // Answers only: 1 = like, -1 = dislike, null = not rated.

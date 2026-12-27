@@ -56,3 +56,20 @@ async def test_someone_elses_chat(client, chat_id, sign_in, make_client):
 def test_reply_is_cleaned_up():
     reply = 'Here are some:\n1. "What is A?"\n- What is B?\n\nWhat is C?\nWhat is D?'
     assert chat_service.parse_follow_ups(reply) == ["What is A?", "What is B?", "What is C?"]
+
+
+async def test_sources_and_suggestions_survive_a_reload(client, chat_id, chain, vector_store, suggester, web):
+    web.needed = True
+    web.results = [{"title": "T", "url": "https://example.test/a", "content": "c"}]
+    await client.post(f"/chats/{chat_id}/messages?stream=true", json={"content": "Hi"})
+    await client.post(f"/chats/{chat_id}/suggestions")
+    answer = (await client.get(f"/chats/{chat_id}/messages")).json()[-1]
+    assert answer["web_searched"] is True
+    assert answer["web_sources"] == [{"title": "T", "url": "https://example.test/a"}]
+    assert answer["follow_ups"] == ["What next?"]
+    await client.post(f"/chats/{chat_id}/suggestions")
+    assert len(suggester) == 1
+    web.needed, web.results = False, []
+    url = f"/chats/{chat_id}/messages/{answer['id']}/regenerate"
+    again = (await client.post(url)).json()
+    assert (again["web_sources"], again["follow_ups"]) == ([], [])
