@@ -11,6 +11,7 @@ about_market), `always` skips the decision, `off` disables it."""
 import asyncio
 import os
 import re
+from itertools import zip_longest
 from datetime import date
 from html.parser import HTMLParser
 
@@ -195,35 +196,78 @@ _GENERIC = _FILLER | {"analysis", "close", "current", "details", "forecast", "fu
 ENOUGH_RESULTS = 3
 
 
-def _about(result: dict, query: str) -> bool:
-    """Whether a result mentions every distinctive word of the query (by its first 5 letters, so
-    "Corp" finds "Corporation"). Without it, fresh news on other cities' bonds hid older pages on
-    Vadodara's."""
+def _mentions(result: dict, query: str) -> tuple[int, int]:
+    """(how many distinctive words of the query a result mentions, how many there are), a word
+    counting by its first 5 letters, so "Corp" finds "Corporation"."""
     words = [w for w in re.findall(r"[^\W\d_][\w'&-]+", query.lower()) if w not in _GENERIC]
     text = " ".join(str(result.get(k) or "") for k in ("title", "content", "url")).lower()
-    return all(w[:5] in text for w in words)
+    return sum(w[:5] in text for w in words), len(words)
+
+
+def _about(result: dict, query: str) -> bool:
+    """Whether a result mentions every distinctive word. Without this, fresh news on other cities'
+    bonds hid older pages on Vadodara's."""
+    found, wanted = _mentions(result, query)
+    return found == wanted
+
+
+# "A vs B vs C …": each item is searched on its own, or the best known one takes every result.
+_VERSUS = re.compile(r"\s+(?:vs\.?|versus)\s+", re.IGNORECASE)
+_ASKING = re.compile(r"^\s*(compare|which is (a )?better|what is (a )?better|should i (buy|invest in))\s*:?\s+",
+                     re.IGNORECASE)
+# Where the last item ends and what is asked about all of them begins.
+_ABOUT_ALL = re.compile(r"\s*(?::|,)\s+|\s+(?=(?:as|for|in|on|regarding|based on|with respect to|tax\w*|returns?)\b)",
+                        re.IGNORECASE)
+MAX_COMPARED = 4
+
+
+def compared_queries(question: str) -> list[str]:
+    """One keyword query per compared item of an "A vs B" question, each with the words asked about
+    all of them; [] for any other question. A ticker such as BEL gets "share" (keywords)."""
+    parts = _VERSUS.split(question.strip().rstrip("?.! "))
+    if len(parts) < 2:
+        return []
+    parts[0] = _ASKING.sub("", parts[0])
+    last = _ABOUT_ALL.split(parts[-1], maxsplit=1)
+    parts[-1], about = last[0], last[1] if len(last) > 1 else ""
+    return [keywords(f"{item} {about}".strip()) for item in parts[:MAX_COMPARED] if item.strip()]
+
+
+async def _find(query: str, outlook: bool) -> list[dict]:
+    """SearXNG's results for one query, not yet trimmed: see search."""
+    raw, every = {}, {}
+    searches = [{"categories": "news", "time_range": "day"}, {"categories": "news", "time_range": "month"}, {}]
+    if outlook:
+        searches.insert(0, searches.pop())
+    for params in searches:
+        found = await _searxng({"q": query, **params})
+        for r in found:
+            every.setdefault(r.get("url"), r)
+            if _about(r, query):
+                raw.setdefault(r.get("url"), r)
+        if len(raw) >= ENOUGH_RESULTS:
+            break
+    # sorted() keeps the search order (freshest first) between equally good ones.
+    return list(raw.values()) or sorted(every.values(), key=lambda r: -_mentions(r, query)[0])
 
 
 async def search(question: str, previous: str | None = None) -> list[dict]:
     """Top results as {title, url, content, published}; empty on any error. The freshest news
     first (last day, then last month), then general web results, going on until enough results are
-    about the subject (_about); if none are, the first that returned anything. `published` is the
+    about the subject (_about); if none are (a comparison of several things, a typo), the results
+    of all of them that mention the most of its words. `published` is the
     day a source came out (YYYY-MM-DD) or None."""
-    query = await search_query(question, previous)
-    raw, first = {}, []
-    searches = [{"categories": "news", "time_range": "day"}, {"categories": "news", "time_range": "month"}, {}]
-    if is_outlook(question):
-        searches.insert(0, searches.pop())
-    for params in searches:
-        found = await _searxng({"q": query, **params})
-        first = first or found
-        for r in found:
-            if _about(r, query):
-                raw.setdefault(r.get("url"), r)
-        if len(raw) >= ENOUGH_RESULTS:
-            break
+    outlook = is_outlook(question)
+    queries = compared_queries(question)
+    if queries:
+        # One after another: the engines refuse bursts.
+        found = [await _find(query, outlook) for query in queries]
+        turns = [r for group in zip_longest(*found) for r in group if r]
+        raw = list({r.get("url"): r for r in turns}.values())
+    else:
+        raw = await _find(await search_query(question, previous), outlook)
     results = []
-    for r in list(raw.values()) or first:
+    for r in raw:
         if r.get("url") and (r.get("content") or r.get("title")):
             results.append({"title": r.get("title", ""), "url": r["url"], "content": r.get("content", ""),
                             "published": _day(r.get("publishedDate"))})

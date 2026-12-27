@@ -9,7 +9,7 @@ import VersionsView from './VersionsView';
 import TrashView from './TrashView';
 import AdminSessionsView from './AdminSessionsView';
 import UploadSnackbar, { fromUploaded, type UploadItem } from './UploadSnackbar';
-import { api, documentUrl, HttpError, SIGN_IN_URL, type Chat, type ChatDocument, type Feedback, type Message, type User } from '../api';
+import { api, documentUrl, HttpError, SIGN_IN_URL, type Chat, type ChatDocument, type Feedback, type Message, type SearchResult, type User } from '../api';
 
 const isImage = (name: string) => /\.(png|jpe?g|gif|webp)$/i.test(name);
 
@@ -47,8 +47,7 @@ function readRoute(): { view: View; chatId: string | null } {
 const routeHash = (view: View, chatId: string | null) =>
   view === 'chat' ? (chatId ? `#/chat/${encodeURIComponent(chatId)}` : '') : `#/${view}`;
 
-// An answer still being written after a reload: the backend keeps going when the page goes
-// away, so a question this recent without an answer is polled until the answer is saved.
+// Messages this far apart get a time stamp between them.
 const GAP_MS = 30 * 60_000;
 // "Oct 14 16:57"
 const stamp = (iso: string) => {
@@ -66,13 +65,10 @@ const NO_ANSWER = /^(I (couldn[’']t|could not|cannot|can[’']t) find|I (do no
 const outcomeOf = (last?: Shown): Outcome =>
   !last || last.role !== 'assistant' || NO_ANSWER.test(last.content)
     ? 'failed' : 'ready';
-const PENDING_WINDOW_MS = 5 * 60_000;
 const POLL_PENDING_MS = 3000;
-function awaitingAnswer(list: Shown[]) {
-  const last = list[list.length - 1];
-  return !!last && last.role === 'user' && !!last.created_at &&
-    Date.now() - new Date(last.created_at).getTime() < PENDING_WINDOW_MS;
-}
+// Whether the server is still writing an answer in that chat (not guessed from the messages: an
+// answer can take many minutes, and one lost in a restart never comes).
+const isAnswering = async (chatId: string) => !!(await api.chats()).find(c => c.id === chatId)?.answering;
 
 // Open WebUI, the stack's other chat app (same authentik account): through Caddy's HTTPS on the
 // LAN, or its own port on this laptop (Caddy's certificate is for the LAN host, not localhost).
@@ -101,6 +97,18 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
   const [models, setModels] = useState<string[]>(['llama3.2']);
   const [model, setModel] = useState('llama3.2');
   const [chat, setChat] = useState<Chat | null>(null);
+  // The sidebar's search box; results (null = not searching) replace Recent chats.
+  const [search, setSearch] = useState('');
+  const [results, setResults] = useState<SearchResult[] | null>(null);
+  useEffect(() => {
+    const q = search.trim();
+    if (!q || !user) { setResults(null); return; }
+    let stale = false;
+    const timer = setTimeout(() => {
+      api.search(q).then(r => { if (!stale) setResults(r); }).catch(err => { if (!stale) fail('Search failed: ', err); });
+    }, 300);
+    return () => { stale = true; clearTimeout(timer); };
+  }, [search, user?.id]);
   const [messages, setMessages] = useState<Shown[]>([]);
   const [input, setInput] = useState('');
   // ↑/↓ in the message box step through your earlier questions, from any chat, as in a terminal.
@@ -146,7 +154,7 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
   const [maxRegenerations, setMaxRegenerations] = useState(2);
   // The answer being regenerated (shown dimmed until the new one replaces it).
   const [regenerating, setRegenerating] = useState<string | null>(null);
-  // The open chat's last question is still being answered by an earlier page (see awaitingAnswer).
+  // The open chat's last question is still being answered by an earlier page (see isAnswering).
   const [waiting, setWaiting] = useState(false);
   const busy = sending.includes(chat?.id ?? NEW) || waiting;
   // Chats with an outcome you haven't seen yet (kept per browser), for the sidebar's solid dot:
@@ -336,9 +344,10 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
     const chatId = chat.id;
     const timer = setInterval(async () => {
       try {
-        const list = await api.messages(chatId);
-        if (!awaitingAnswer(list)) {
-          setMessages(list);
+        // Asked before the messages, so a finished answer is among them.
+        if (!(await isAnswering(chatId))) {
+          setMessages(await api.messages(chatId));
+          setChats(cs => cs.map(c => (c.id === chatId ? { ...c, answering: false } : c)));
           setWaiting(false);
         }
       } catch { /* try again next time */ }
@@ -415,12 +424,15 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
     setView('chat');
     setSidebarOpen(false);
     try {
+      const answering = await isAnswering(c.id);
       const list = await api.messages(c.id);
       setMessages(list);
       const lastQuestion = list.map(m => m.role).lastIndexOf('user');
       setAnchor(null);
       requestAnimationFrame(() => setAnchor(lastQuestion >= 0 ? lastQuestion : null));
-      setWaiting(!sending.includes(c.id) && awaitingAnswer(list));
+      setWaiting(!sending.includes(c.id) && answering);
+      // For the sidebar's dot.
+      setChats(cs => cs.map(x => (x.id === c.id ? { ...x, answering } : x)));
       setChat(c);
       // The picker shows the chat's model; a change applies from the next question.
       setModel(withTag(c.model_id));
@@ -566,6 +578,34 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
     setInput(at < earlier.length ? earlier[at] : draft);
   }
 
+  // A document sits above the message box until a question is sent, then goes with that question:
+  // the first one asked after it was uploaded.
+  const sentDocs = new Map<number, ChatDocument[]>();
+  const pendingDocs: ChatDocument[] = [];
+  for (const d of chatDocs) {
+    const at = messages.findIndex(m => m.role === 'user' && m.created_at
+      && new Date(m.created_at).getTime() >= new Date(d.created_at).getTime());
+    if (at < 0) pendingDocs.push(d);
+    else sentDocs.set(at, [...(sentDocs.get(at) ?? []), d]);
+  }
+  const chip = (d: ChatDocument) => (
+    <span key={d.id} className={'attachment ' + d.status}>
+      <a href={documentUrl(d.id)} target="_blank" rel="noreferrer"
+        title={d.status === 'failed' ? (d.error ?? 'Failed') : d.filename}>
+        {isImage(d.filename)
+          ? <img className="attachment-thumb" src={documentUrl(d.id)} alt="" loading="lazy" />
+          : <span aria-hidden="true">{fileIcon(d.filename)}</span>}
+        <span className="attachment-name">{d.filename}</span>
+        {d.status === 'embedding' && <span className="attachment-state">⏳</span>}
+        {d.status === 'failed' && <span className="attachment-state">⚠️</span>}
+      </a>
+      <button type="button" className="attachment-remove" onClick={() => removeAttachment(d)}
+        disabled={d.status === 'embedding' || busy}
+        aria-label={`Remove ${d.filename}`}
+        title={d.status === 'embedding' ? 'Can be removed once it is ready' : 'Remove from this chat'}>✕</button>
+    </span>
+  );
+
   return (
     <div className={'layout' + (sidebarOpen ? ' sidebar-open' : '') + (sidebarHidden ? ' sidebar-hidden' : '')}>
       <aside className="sidebar">
@@ -608,8 +648,25 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
         <a className="side-action" href={OPEN_WEBUI_URL} target="_blank" rel="noopener noreferrer"
           title="Open WebUI, in a new tab">💬 Open WebUI ↗</a>
 
-        <div className="side-heading">Recent chats</div>
+        {user && (
+          <input type="search" className="side-search" value={search} onChange={e => setSearch(e.target.value)}
+            onKeyDown={e => { if (e.key === 'Escape') setSearch(''); }} placeholder="Search chats" aria-label="Search chats" />
+        )}
+        <div className="side-heading">{results ? 'Search results' : 'Recent chats'}</div>
         <nav className="history">
+          {results ? (
+            <>
+              {results.length === 0 && <p className="muted">Nothing found.</p>}
+              {results.map(r => (
+                <button type="button" key={r.chat_id} className={'history-item' + (chat?.id === r.chat_id && view === 'chat' ? ' active' : '')}
+                  onClick={() => { const c = chats.find(x => x.id === r.chat_id); if (c) openChat(c); }} title={r.snippet || r.title}>
+                  <span>{r.title}</span>
+                  {r.snippet && <small>{r.snippet}</small>}
+                </button>
+              ))}
+            </>
+          ) : (
+            <>
           {!user && <p className="muted">Sign in to see your chats.</p>}
           {user && chats.length === 0 && <p className="muted">No chats yet.</p>}
           {user && chats.map(c => (
@@ -623,6 +680,8 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
               <small>{new Date(c.created_at).toLocaleDateString()} · {c.model_id.replace(/:latest$/, '')}</small>
             </button>
           ))}
+            </>
+          )}
         </nav>
 
         <div className="account">
@@ -728,6 +787,9 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
                     </div>
                   )}
                   <div data-index={i} className={'msg ' + m.role + (m.id && m.id === regenerating && !partial ? ' regenerating' : '') + (latest ? '' : ' earlier')}>
+                    {sentDocs.has(i) && (
+                      <div className="attachments sent" aria-label="Attached documents">{sentDocs.get(i)!.map(chip)}</div>
+                    )}
                     <div className="bubble">{m.id && m.id === regenerating && partial ? partial : shown.content}</div>
                     {latest && m.chart && !(m.id === regenerating && partial) && <AnswerChartView chart={m.chart} />}
                     {m.id && m.id === regenerating && !partial && step && <div className="sources">{step}</div>}
@@ -815,25 +877,9 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
                 </div>
               )}
               <div className="composer-box">
-                {(chatDocs.length > 0 || uploads.some(u => u.status === 'uploading')) && (
-                  <div className="attachments" aria-label="Documents in this chat">
-                    {chatDocs.map(d => (
-                      <span key={d.id} className={'attachment ' + d.status}>
-                        <a href={documentUrl(d.id)} target="_blank" rel="noreferrer"
-                          title={d.status === 'failed' ? (d.error ?? 'Failed') : d.filename}>
-                          {isImage(d.filename)
-                            ? <img className="attachment-thumb" src={documentUrl(d.id)} alt="" loading="lazy" />
-                            : <span aria-hidden="true">{fileIcon(d.filename)}</span>}
-                          <span className="attachment-name">{d.filename}</span>
-                          {d.status === 'embedding' && <span className="attachment-state">⏳</span>}
-                          {d.status === 'failed' && <span className="attachment-state">⚠️</span>}
-                        </a>
-                        <button type="button" className="attachment-remove" onClick={() => removeAttachment(d)}
-                          disabled={d.status === 'embedding' || busy}
-                          aria-label={`Remove ${d.filename}`}
-                          title={d.status === 'embedding' ? 'Can be removed once it is ready' : 'Remove from this chat'}>✕</button>
-                      </span>
-                    ))}
+                {(pendingDocs.length > 0 || uploads.some(u => u.status === 'uploading')) && (
+                  <div className="attachments" aria-label="Documents to send">
+                    {pendingDocs.map(chip)}
                     {uploads.filter(u => u.status === 'uploading').map(u => (
                       <span key={u.key} className="attachment embedding">
                         <span aria-hidden="true">{fileIcon(u.filename)}</span>

@@ -22,6 +22,7 @@ from db import get_db
 from models import ChatDocumentModel, MessageModel, UserChatModel, UserModel
 from sessions import current_user
 from schemas import (
+    SearchResult,
     MAX_DOCUMENTS_PER_INGEST, ChatCreate, ChatDocumentResponse, ChatResponse, DocumentIngest, DocumentIngestResponse,
     DeletedChat, DeletedDocument, DocumentItem, FeedbackDashboard, TrashResponse, UploadedDocument, FeedbackItem, FeedbackModelStats, MessageCreate, MessageFeedback, MessageResponse,
 )
@@ -97,6 +98,37 @@ async def list_chats(user: UserModel = Depends(current_user), db: AsyncSession =
     )
     chats = query.scalars().all()
     return [ChatResponse.model_validate(c).model_copy(update={"answering": c.id in _RUNNING}) for c in chats]
+
+SEARCH_RESULTS = 20
+
+@router.get("/search", response_model=List[SearchResult])
+async def search_chats(q: str = "", user: UserModel = Depends(current_user), db: AsyncSession = Depends(get_db)):
+    """Your chats whose title or messages match `q` (Postgres full-text search: all the words,
+    "a phrase", -word), one result per chat: title matches first, then the newest messages. Deleted
+    chats aren't searched."""
+    q = q.strip()[:200]
+    if not q:
+        return []
+    mine = (UserChatModel.user_id == user.id, UserChatModel.deleted_at.is_(None))
+    query = func.websearch_to_tsquery("english", q)
+    headline = func.ts_headline("english", MessageModel.content, query,
+                                'StartSel="", StopSel="", MaxWords=18, MinWords=8')
+    titles = (await db.execute(
+        select(UserChatModel.id, UserChatModel.title)
+        .where(*mine, UserChatModel.title.icontains(q, autoescape=True))
+        .order_by(UserChatModel.created_at.desc()).limit(SEARCH_RESULTS)
+    )).all()
+    matches = (await db.execute(
+        select(UserChatModel.id, UserChatModel.title, headline)
+        .join(MessageModel, MessageModel.chat_id == UserChatModel.id)
+        .where(*mine, func.to_tsvector("english", MessageModel.content).op("@@")(query))
+        .order_by(MessageModel.created_at.desc()).limit(200)
+    )).all()
+    found: dict = {}
+    for chat_id, title, snippet in [*((i, t, "") for i, t in titles), *matches]:
+        result = found.setdefault(chat_id, SearchResult(chat_id=chat_id, title=title, snippet=snippet))
+        result.snippet = result.snippet or snippet
+    return list(found.values())[:SEARCH_RESULTS]
 
 @router.post("/chats", response_model=ChatResponse, status_code=status.HTTP_201_CREATED)
 async def create_chat(payload: ChatCreate, user: UserModel = Depends(current_user), db: AsyncSession = Depends(get_db)):

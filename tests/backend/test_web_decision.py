@@ -86,3 +86,41 @@ async def test_news_about_another_subject_does_not_end_the_search(client, monkey
     monkeypatch.setattr(web_search, "_searxng", searxng)
     monkeypatch.setattr(web_search, "FETCH_PAGES", 0)
     assert [r["url"] for r in await web.real_search("x")] == ["https://example.test/v"]
+
+
+async def test_with_no_full_match_the_best_results_of_every_search_are_used(client, monkeypatch, web):
+    async def query(question, previous=None):
+        return "BEL gold bond taxability"
+
+    async def searxng(params):
+        if params.get("time_range") == "day":
+            return [{"url": "https://example.test/etf", "title": "Gold ETFs"}]
+        return [] if params.get("categories") else [{"url": "https://example.test/tax", "title": "Gold bond taxability"}]
+
+    monkeypatch.setattr(web_search, "search_query", query)
+    monkeypatch.setattr(web_search, "_searxng", searxng)
+    monkeypatch.setattr(web_search, "FETCH_PAGES", 0)
+    assert [r["url"] for r in await web.real_search("x")] == ["https://example.test/tax", "https://example.test/etf"]
+
+
+@pytest.mark.parametrize("question, items", [
+    ("BEL vs gold vs Bond as investment options and their taxability in India", ["BEL", "gold", "Bond"]),
+    ("Compare iPhone versus Pixel for photography", ["iPhone", "Pixel"]),
+    ("What is the gold price today?", []),
+])
+def test_compared_items_get_their_own_query(client, question, items):
+    queries = web_search.compared_queries(question)
+    assert [q.split()[0] for q in queries] == items
+    if "India" in question:
+        assert all("India" in q for q in queries) and "share" in queries[0].split()
+
+
+async def test_comparison_results_are_taken_in_turn(client, monkeypatch, web):
+    async def searxng(params):
+        item = params["q"].split()[0]
+        return [{"url": f"https://example.test/{item}/{i}", "title": params["q"]} for i in range(3)]
+
+    monkeypatch.setattr(web_search, "_searxng", searxng)
+    monkeypatch.setattr(web_search, "FETCH_PAGES", 0)
+    results = await web.real_search("Rice vs wheat")
+    assert [r["url"].split("/")[3] for r in results[:4]] == ["Rice", "wheat", "Rice", "wheat"]

@@ -5,7 +5,7 @@ The remaining Open WebUI replacement work from [ROADMAP.md](ROADMAP.md), at abou
 | Date | Work | Estimate | Done |
 |---|---|---|---|
 | Fri 25 Dec | Button to restore deleted chats; follow-up suggestions; check that Stop (■) works | 2–2.5 h | Merged 27 Dec (#126); browser checks (restore, Stop) pending |
-| Sat 26 Dec | Search across chats; edit a question and ask again | 3.5–4 h | |
+| Sat 26 Dec | Search across chats; edit a question and ask again | 3.5–4 h | Search built 27 Dec (#130, open; browser check pending); edit a question not started |
 | Sun 27 Dec | "My usage" for everyone, KPI page for admins | 2–3 h | |
 | Mon 28 Dec | Knowledge shared across chats; start model-graded evals to run overnight (LLM step 3) | 3–4 h | |
 | Tue 29 Dec | Banners, per-user permissions, groups | 3–4 h | |

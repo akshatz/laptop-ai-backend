@@ -66,6 +66,12 @@ class ChatCreate(BaseModel):
     title: str = "New Chat"
     model_id: str = DEFAULT_CHAT_MODEL
 
+class SearchResult(BaseModel):
+    chat_id: uuid.UUID
+    title: str
+    # The words around the match; empty when only the title matched.
+    snippet: str
+
 class ChatResponse(BaseModel):
     # An answer is being written in it right now.
     answering: bool = False
