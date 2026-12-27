@@ -54,6 +54,8 @@ const stamp = (iso: string) => {
   const d = new Date(iso);
   return `${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} ${d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
 };
+// .messages' top padding plus .time-gap's top margin (styles.css).
+const TOP_GAP = 36;
 const PENDING_WINDOW_MS = 5 * 60_000;
 const POLL_PENDING_MS = 3000;
 function awaitingAnswer(list: Shown[]) {
@@ -258,7 +260,9 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
     const el = box.querySelector<HTMLElement>(`[data-index="${anchor}"]`);
     if (!el) return;
     setSpacer(Math.max(0, box.clientHeight - 160));
-    requestAnimationFrame(() => box.scrollTo({ top: el.offsetTop - 16, behavior: 'smooth' }));
+    // Its time stamp (if it has one) stays in view, as far below the top bar as at the top of a chat.
+    const stamped = el.previousElementSibling?.classList.contains('time-gap') ? el.previousElementSibling as HTMLElement : el;
+    requestAnimationFrame(() => box.scrollTo({ top: stamped.offsetTop - TOP_GAP, behavior: 'smooth' }));
   }, [anchor]);
 
   function updateDown() {
