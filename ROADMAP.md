@@ -25,7 +25,7 @@ Already in laptop-frontend (2026-11-14, extended 2026-11-15): authentik sign-in,
 
 Added 2026-12-24, outside this table: web search for company and market questions and follow-ups, forecast answers for outlook questions, a chart of the figures in an answer (#121, #122: also column, stacked and multi-column table charts), and progress messages while an answer is prepared.
 
-Also built 2026-12-27, outside this table (#126): web sources stored with each answer; charts built in Python with plotly, savable as PNG; the frontend served by Vite's development server instead of nginx; New chat usable while another chat is being answered. Then (#128): a sidebar dot for answering, unread and failed chats; a chime when an answer arrives while you're elsewhere; ↑/↓ for earlier questions; web search going past news that isn't about the question's subject; charts loading again under Vite.
+Also built 2026-12-27, outside this table (#126): web sources stored with each answer; charts built in Python with plotly, savable as PNG; the frontend served by Vite's development server instead of nginx; New chat usable while another chat is being answered. Then (#128): a sidebar dot for answering, unread and failed chats; a chime when an answer arrives while you're elsewhere; ↑/↓ for earlier questions; web search going past news that isn't about the question's subject; charts loading again under Vite. Then (#130, open): HTML uploads read without tags; web search handles "A vs B" questions item by item; the page asks the server whether a chat is still being answered; sent attachments show on their question. Browser checks for this work are left until development is finished.
 
 | # | Feature | Estimate | Weekend | Status |
 |---|---|---|---|---|
@@ -34,7 +34,7 @@ Also built 2026-12-27, outside this table (#126): web sources stored with each a
 | 3 | **Follow-up suggestions** after each answer | 1–1.5 h | 21–22 Nov | built 2026-12-27, stored with the answer (#126; browser check pending) |
 | 4 | **Idle sign-out** after 3 h | 1 h | 21–22 Nov | done 2026-12-24 (#123, `IDLE_SIGNOUT_MINUTES`, default 180) |
 | 5 | **"My usage" for everyone, KPI page for admins** | 2–3 h | 28–29 Nov | |
-| 6 | **Search across chats** (Postgres full-text) | 1.5–2 h | 28–29 Nov | |
+| 6 | **Search across chats** (Postgres full-text) | 1.5–2 h | 28–29 Nov | built 2026-12-27 (#130, open; browser check pending) |
 | 7 | **Edit a question and ask again** (earlier answers kept) | 2 h | 5–6 Dec | |
 | 8 | **Knowledge shared across chats** (collections picked per chat) | 3–4 h | 5–6 Dec | |
 | 9 | **Banners, per-user permissions, groups** | 3–4 h | 12–13 Dec | |
