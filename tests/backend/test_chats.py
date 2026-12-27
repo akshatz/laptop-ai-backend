@@ -382,3 +382,43 @@ async def test_switching_the_model_in_a_chat(client, chat_id, chain, vector_stor
     # The same model again needs no check; an unknown one is refused before anything is stored.
     assert (await client.post(f"/chats/{chat_id}/messages", json={"content": "x", "model": "gpt-9"})).status_code == 400
     assert len(chain.calls) == 2
+
+
+async def test_editing_the_latest_question(client, chat_id, chain, vector_store):
+    answer = (await client.post(f"/chats/{chat_id}/messages", json={"content": "Capital of Gujrat?"})).json()
+    answer = (await client.post(f"/chats/{chat_id}/messages/{answer['id']}/regenerate")).json()
+    question = (await client.get(f"/chats/{chat_id}/messages")).json()[0]
+    url = f"/chats/{chat_id}/messages/{question['id']}/edit"
+    assert (await client.post(url, json={"content": "  "})).status_code == 422
+    chain.reply = "Gandhinagar"
+
+    response = await client.post(url, json={"content": "Capital of Gujarat?"})
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["id"] == answer["id"] and body["content"] == "Gandhinagar" and body["regenerations"] == 2
+    # Both replaced answers keep the question they replied to.
+    assert [v["question"] for v in body["earlier_versions"]] == ["Capital of Gujrat?"] * 2
+    assert chain.calls[-1]["input"] == "Capital of Gujarat?" and chain.calls[-1]["history"] == []
+    stored = (await client.get(f"/chats/{chat_id}/messages")).json()
+    assert [m["content"] for m in stored] == ["Capital of Gujarat?", "Gandhinagar"]
+    # The limit on answers per question covers edits.
+    assert (await client.post(url, json={"content": "Again?"})).status_code == 409
+
+
+async def test_only_the_latest_question_can_be_edited(client, chat_id, chain, vector_store):
+    await client.post(f"/chats/{chat_id}/messages", json={"content": "First"})
+    await client.post(f"/chats/{chat_id}/messages", json={"content": "Second"})
+    first = (await client.get(f"/chats/{chat_id}/messages")).json()[0]
+    response = await client.post(f"/chats/{chat_id}/messages/{first['id']}/edit", json={"content": "Changed"})
+    assert response.status_code == 404
+
+
+@pytest.mark.parametrize("reply", ["(Stopped before an answer.)",
+                                   "I couldn’t find this in your documents or on the web. [1]"])
+async def test_a_reply_without_an_answer_is_not_part_of_the_history(client, chat_id, chain, vector_store, reply):
+    chain.reply = reply
+    await client.post(f"/chats/{chat_id}/messages", json={"content": "First"})
+    chain.reply = "Fine"
+    await client.post(f"/chats/{chat_id}/messages", json={"content": "Second"})
+    assert chain.calls[-1]["history"] == []

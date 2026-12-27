@@ -33,6 +33,8 @@ interface Props {
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('') || '?';
 
 type View = 'chat' | 'documents' | 'library' | 'versions' | 'feedback' | 'sessions' | 'trash';
+// laptop-backend's text for an answer stopped before it began (STOPPED_REPLY).
+const STOPPED = '(Stopped before an answer.)';
 type Shown = Pick<Message, 'role' | 'content' | 'web_searched' | 'web_sources' | 'follow_ups' | 'chart'> & Partial<Pick<Message, 'id' | 'feedback' | 'regenerations' | 'created_at' | 'earlier_versions'>>;
 
 // The open screen and chat live in the URL hash (#/chat/<id>, #/documents, #/library, #/versions,
@@ -111,25 +113,13 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
   }, [search, user?.id]);
   const [messages, setMessages] = useState<Shown[]>([]);
   const [input, setInput] = useState('');
-  // ↑/↓ in the message box step through your earlier questions, from any chat, as in a terminal.
-  // Kept per person in this browser. `recall`: the one shown (null = not stepping) and what was typed.
-  const historyKey = `chat.asked.${user?.id}`;
+  // ↑/↓ in the message box step through the open chat's questions, as in a terminal (nothing in a
+  // new chat). `recall`: the one shown (null = not stepping) and what was typed.
   const recall = useRef<{ at: number; draft: string } | null>(null);
-  const askedBefore = (): string[] => {
-    try {
-      const saved: string[] = JSON.parse(localStorage.getItem(historyKey) || '[]');
-      // The open chat's questions too, so it works for ones asked before this was kept.
-      const here = messages.filter(m => m.role === 'user').map(m => m.content);
-      return [...saved.filter(q => !here.includes(q)), ...new Set(here)];
-    } catch { return []; }
-  };
-  const remember = (question: string) => {
-    recall.current = null;
-    try {
-      const saved: string[] = JSON.parse(localStorage.getItem(historyKey) || '[]');
-      localStorage.setItem(historyKey, JSON.stringify([...saved.filter(q => q !== question), question].slice(-50)));
-    } catch { /* storage blocked */ }
-  };
+  // Earlier versions kept a list of all questions in the browser; drop it.
+  useEffect(() => { if (user) localStorage.removeItem(`chat.asked.${user.id}`); }, [user?.id]);
+  const askedBefore = (): string[] =>
+    [...new Set(messages.filter(m => m.role === 'user').map(m => m.content).reverse())].reverse();
   // Chats with an answer on its way from this page (an answer in one chat doesn't lock the others);
   // NEW while a new chat is being created for its first question.
   const [sending, setSending] = useState<string[]>([]);
@@ -154,6 +144,9 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
   const [maxRegenerations, setMaxRegenerations] = useState(2);
   // The answer being regenerated (shown dimmed until the new one replaces it).
   const [regenerating, setRegenerating] = useState<string | null>(null);
+  // The question being edited, by its position in the chat.
+  const [editing, setEditing] = useState<{ index: number; text: string } | null>(null);
+  useEffect(() => { setEditing(null); recall.current = null; }, [chat?.id]);
   // The open chat's last question is still being answered by an earlier page (see isAnswering).
   const [waiting, setWaiting] = useState(false);
   const busy = sending.includes(chat?.id ?? NEW) || waiting;
@@ -462,7 +455,7 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
   async function ask(content: string) {
     if (!content || busy || chatFull) return;
     setStatus('');
-    remember(content);
+    recall.current = null;
     prepareSound();
     if (!chat) started(NEW);
     const target = await ensureChat();
@@ -491,6 +484,9 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
       // Only into its own chat; another one opened meanwhile gets it from the server later.
       if (shownChat.current === target.id) {
         setMessages(m => (m.some(x => x.id === reply.id) ? m : [...m, reply]));
+        api.messages(target.id)
+          .then(stored => { if (shownChat.current === target.id) setMessages(stored); })
+          .catch(() => {});
         suggest(target.id, reply.id);
       }
     } catch (err) {
@@ -533,6 +529,40 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
       fail('Could not regenerate the answer: ', err);
     } finally {
       setRegenerating(id => (id === m.id ? null : id));
+      forget(chatId);
+    }
+  }
+
+  // Changes the latest question and answers it again; the old pair stays under ‹ ›.
+  async function saveEdit() {
+    if (!chat || !editing || busy) return;
+    const { index, text } = editing;
+    const question = messages[index];
+    const content = text.trim();
+    if (!content || !question.id) return;
+    setEditing(null);
+    if (content === question.content) return;
+    setStatus('');
+    const chatId = chat.id;
+    const answer = messages[index + 1];
+    recall.current = null;
+    prepareSound();
+    started(chatId);
+    setRegenerating(answer?.id ?? null);
+    setMessages(ms => ms.map((x, j) => (j === index ? { ...x, content } : x)));
+    try {
+      const reply = await api.edit(chatId, question.id, content, receive(chatId), report(chatId));
+      markUnread(chatId, outcomeOf(reply));
+      setVersionShown(v => { const { [reply.id]: _, ...rest } = v; return rest; });
+      suggest(chatId, reply.id);
+    } catch (err) {
+      markUnread(chatId, 'failed');
+      fail('Could not edit the question: ', err);
+    } finally {
+      // The server has the last word: a stopped edit keeps the old question.
+      const stored = await api.messages(chatId).catch(() => null);
+      if (stored && shownChat.current === chatId) setMessages(stored);
+      setRegenerating(null);
       forget(chatId);
     }
   }
@@ -773,7 +803,15 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
                     : [];
                   const shownIndex = m.id && versionShown[m.id] !== undefined ? versionShown[m.id] : versions.length - 1;
                   const latest = versions.length === 0 || shownIndex === versions.length - 1;
-                  const shown: Shown = latest ? m : { ...m, content: versions[shownIndex].content, web_sources: undefined, web_searched: false };
+                  // A question shows the wording that the answer version on screen replied to.
+                  const reply = m.role === 'user' ? messages[i + 1] : undefined;
+                  const replyVersion = reply?.id ? reply.earlier_versions?.[versionShown[reply.id] ?? -1] : undefined;
+                  const shown: Shown = replyVersion?.question ? { ...m, content: replyVersion.question }
+                    : latest ? m : { ...m, content: versions[shownIndex].content, web_sources: undefined, web_searched: false };
+                  const lastQuestion = m.role === 'user' && !messages.slice(i + 1).some(x => x.role === 'user');
+                  // Edited: an earlier answer replied to different wording.
+                  const edited = !!reply?.earlier_versions?.some(v => v.question && v.question !== m.content);
+                  const editsLeft = maxRegenerations === 0 || (reply?.regenerations ?? 0) < maxRegenerations;
                   const flip = (to: number) => m.id && setVersionShown(v => ({ ...v, [m.id!]: to }));
                   // A time stamp above the first message and between two messages 30 minutes or more apart.
                   const prev = i > 0 ? messages[i - 1].created_at : undefined;
@@ -790,16 +828,42 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
                     {sentDocs.has(i) && (
                       <div className="attachments sent" aria-label="Attached documents">{sentDocs.get(i)!.map(chip)}</div>
                     )}
-                    <div className="bubble">{m.id && m.id === regenerating && partial ? partial : shown.content}</div>
+                    {editing?.index === i ? (
+                      <div className="edit-question">
+                        <textarea autoFocus aria-label="Edit question" value={editing.text}
+                          rows={Math.min(8, editing.text.split('\n').length + 1)}
+                          onChange={e => setEditing({ index: i, text: e.target.value })}
+                          onKeyDown={e => {
+                            if (e.key === 'Escape') setEditing(null);
+                            else if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); saveEdit(); }
+                          }} />
+                        <div>
+                          <button type="button" onClick={() => setEditing(null)}>Cancel</button>
+                          <button type="button" onClick={saveEdit} disabled={busy || !editing.text.trim()}>Ask again</button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="bubble">{m.id && m.id === regenerating && (partial || shown.content === STOPPED) ? partial : shown.content}</div>
+                    )}
                     {latest && m.chart && !(m.id === regenerating && partial) && <AnswerChartView chart={m.chart} />}
                     {m.id && m.id === regenerating && !partial && step && <div className="sources">{step}</div>}
                     {m.role === 'user' && (
                       <div className="msg-actions">
-                        <button type="button" className="copy" onClick={() => copyMessage(m, i)}
+                        {edited && (
+                          <span className="edited" title={replyVersion?.question ? 'Before it was edited' : 'This question was edited'}>
+                            ✎ {replyVersion?.question ? 'Earlier wording' : 'Edited'}
+                          </span>
+                        )}
+                        <button type="button" className="copy" onClick={() => copyMessage(shown, i)}
                           title="Copy question" aria-label="Copy question">{copied === i ? '✓ Copied' : '⧉ Copy'}</button>
+                        {lastQuestion && m.id && editing?.index !== i && editsLeft && (
+                          <button type="button" className="copy" disabled={busy}
+                            onClick={() => setEditing({ index: i, text: m.content })}
+                            title="Edit and ask again" aria-label="Edit question">Edit</button>
+                        )}
                       </div>
                     )}
-                    {latest && m.web_sources && m.web_sources.length > 0 && (
+                    {latest && !(m.id && m.id === regenerating) && m.web_sources && m.web_sources.length > 0 && (
                       <div className="sources">
                         🔎 Web sources:{' '}
                         {m.web_sources.map((s, j) => (
@@ -807,7 +871,7 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
                         ))}
                       </div>
                     )}
-                    {latest && m.web_searched && !m.web_sources?.length && <div className="sources">🔎 Searched the web, nothing found.</div>}
+                    {latest && !(m.id && m.id === regenerating) && m.web_searched && !m.web_sources?.length && <div className="sources">🔎 Searched the web, nothing found.</div>}
                     {m.role === 'assistant' && m.id && (
                       <div className="feedback">
                         {versions.length > 1 && (
