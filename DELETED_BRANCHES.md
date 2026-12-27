@@ -144,6 +144,7 @@ For a branch with two PRs, the last commit belongs to the later one.
 | `fix/deleted-branches-push` | `06c72c78c49b30c67df5db97bdb296f0963428fd` | #127 | 2026-12-27 | — | Deleted branches: push to main with a deploy key |
 | `feat/answering-indicator` | `d79a7ef9f455ed86a9e037182ea49dde29dd243e` | #128 | 2026-12-27 | 2026-12-27 | Chat status dot, question history, and fixes for charts and web search |
 | `docs/roadmap-after-128` | `6b69888129981b5d4e6b6d2825a370a5d2a8b9a7` | #129 | 2026-12-27 | 2026-12-27 | ROADMAP, PLAN: #126 and #128 are merged |
+| `feat/search-chats` | `b080a3ad4cd13a7b730df50690a4d1e776dc5ac8` | #130 | 2026-12-27 | 2026-12-27 | Search across chats, comparison searches, HTML uploads |
 <!-- deleted-branches:end -->
 
 ## Updating this list
