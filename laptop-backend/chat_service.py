@@ -83,8 +83,11 @@ FOLLOW_UP_PROMPT = """Question: {question}
 
 Answer: {answer}
 
-Write 3 short follow-up questions the user might ask next, one per line, each under 12 words and
-understandable on its own (name the subject, not "it"). Reply with the questions only."""
+Write 3 questions the user would likely ask next to learn something the answer does not say yet,
+such as the reasons behind it, the figures, a comparison or what may happen next. Rules:
+- Never ask what a word or phrase means, and don't repeat the question or the answer.
+- Name the company, place or thing instead of "it" or "they".
+- One per line, under 12 words each. Reply with the questions only."""
 
 def parse_follow_ups(text: str) -> list[str]:
     """The questions in a model's reply: numbering, bullets, quotes and other lines dropped."""
