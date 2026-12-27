@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { copyText } from '../copy';
+import { chime, prepareSound } from '../sound';
 import AnswerChartView from './AnswerChartView';
 import DocumentsView, { MAX_BYTES, MAX_FILES } from './DocumentsView';
 import FeedbackView from './FeedbackView';
@@ -161,8 +162,20 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
   }, [unread]);
   // The chat being read: none while another screen is open.
   const reading = useRef<string | null>(null);
+  const [soundOn, setSoundOn] = useState(() => {
+    try { return localStorage.getItem('sound.off') !== '1'; } catch { return true; }
+  });
+  const muted = useRef(!soundOn);
+  muted.current = !soundOn;
+  function toggleSound() {
+    try { localStorage.setItem('sound.off', soundOn ? '1' : '0'); } catch { /* storage blocked */ }
+    if (!soundOn) { prepareSound(); chime(true); }
+    setSoundOn(!soundOn);
+  }
   const markUnread = (id: string, outcome: Outcome) => {
     if (reading.current !== id) setUnread(u => ({ ...u, [id]: outcome }));
+    // Also when it's the open chat but you're in another tab, window or application.
+    if (!muted.current && (reading.current !== id || !document.hasFocus())) chime(outcome === 'ready');
   };
   const read = (id: string) => setUnread(u => {
     if (!u[id]) return u;
@@ -438,6 +451,7 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
     if (!content || busy || chatFull) return;
     setStatus('');
     remember(content);
+    prepareSound();
     if (!chat) started(NEW);
     const target = await ensureChat();
     finished(NEW);
@@ -493,6 +507,7 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
     if (!chat || !m.id || busy) return;
     setStatus('');
     const chatId = chat.id;
+    prepareSound();
     started(chatId);
     setRegenerating(m.id);
     try {
@@ -615,6 +630,9 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
             <>
               <span className="avatar" aria-hidden="true">{initials(user.name)}</span>
               <div className="who"><strong>{user.name}</strong><small>{user.email}</small></div>
+              <button type="button" className="icon-button" onClick={toggleSound} aria-pressed={soundOn}
+                title={soundOn ? 'Sound on: chime when an answer arrives. Click to mute.' : 'Sound off. Click to turn on.'}
+                aria-label="Answer sound">{soundOn ? '🔔' : '🔕'}</button>
               <button type="button" className="icon-button" onClick={onSignOut} title="Sign out" aria-label="Sign out">⎋</button>
             </>
           ) : (
