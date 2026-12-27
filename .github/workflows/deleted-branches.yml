@@ -8,9 +8,11 @@ on:
     - cron: "17 3 * * *" # daily, for deletions that didn't start a run
   workflow_dispatch:
 
-# Commits the updated list straight to main (the ruleset requires no PR, only fast-forwards).
+# Commits the updated list straight to main. The main ruleset wants CodeQL results for every new
+# commit, which a commit made here can't have, so it is pushed with a deploy key (secret
+# DELETED_BRANCHES_DEPLOY_KEY) and "Deploy keys" is on the ruleset's bypass list.
 permissions:
-  contents: write
+  contents: read
   pull-requests: read
 
 # Several deletions in a row each start a run; one at a time, and each run records all of them.
@@ -26,6 +28,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
+          ssh-key: ${{ secrets.DELETED_BRANCHES_DEPLOY_KEY }}
       - name: Update DELETED_BRANCHES.md and push it to main
         env:
           GH_TOKEN: ${{ github.token }}
