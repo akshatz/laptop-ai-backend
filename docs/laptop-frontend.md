@@ -36,13 +36,15 @@ Every chart has a table of its figures under it.
 
 **Streaming and Stop**: answers appear as the model writes them (`?stream=true` on send and regenerate: one JSON event per line, `status` steps shown until the text starts, `token` pieces, then `done` with the stored message, or `error`). ■ in place of ➤ stops the answer (`POST /chats/{id}/stop`) and keeps the text so far; stopped before any text, a new question gets "(Stopped before an answer.)" and a regeneration keeps the old answer without using one up. Closing or reloading the page doesn't stop it. A chat takes one answer at a time (409). The running answers are held in memory, so this needs laptop-backend to stay a single uvicorn process.
 
+**Edit a question** (✎ under the latest question): **Ask again** answers the new wording and replaces the answer in place; the old question and answer stay under ‹ ›, and the question is marked ✎ Edited. It counts towards the same limit as Regenerate (`POST /chats/{id}/messages/{id}/edit`).
+
 **Regenerate** (↻ under the latest answer, with a counter such as 1/3): asks the model again for the same question and replaces the answer in place, clearing its 👍/👎 (`POST /chats/{id}/messages/{id}/regenerate`). laptop-backend's `MAX_REGENERATIONS` (default 2, so 3 answers in all like Open WebUI's Regenerate Limit; 0 = no limit, reported by `/models`) caps it with 409; `messages.regenerations` counts them (migration `e5a1c8d3f962`). Replaced answers aren't lost: they're kept in `messages.earlier_versions` (JSON, with their rating; migration `b8d2f5a9c741`), and ‹ 2/3 › under the answer flips between them. Earlier versions are read-only ("Earlier answer"), have no stored sources, and only the latest can be rated or regenerated.
 
 **Follow-up suggestions**: after an answer, up to three next questions appear under it; clicking one asks it. A local model writes them (`DEFAULT_CHAT_MODEL` for chats on a paid model), they're stored with the answer (`messages.follow_ups`; the web sources too, `messages.web_sources`, migration `a8f4c2d6e913`), and asking something else cancels them (`POST /chats/{id}/suggestions`; `FOLLOW_UP_SUGGESTIONS=false` turns them off).
 
 **Answer sound**: a short chime when an answer arrives in a chat you aren't looking at (or you're in another tab, window or application), a lower one when there is none; 🔔/🔕 next to Sign out mutes it (per browser). It needs a question to have been sent since the page loaded, as browsers block sound before that.
 
-**Earlier questions**: **↑** in the message box (cursor at the start) brings back your earlier questions from any chat, **↓** goes forward again to what you were typing. The last 50 are kept per person in the browser.
+**Earlier questions**: **↑** in the message box (cursor at the start) brings back the open chat's earlier questions, **↓** goes forward again to what you were typing. A new chat has none.
 
 **Search chats**: the box in the sidebar searches your chats' titles and messages (all the words, `"a phrase"`, `-word`; English word forms match) and lists them in place of Recent chats; Esc clears it. Deleted chats aren't searched (`GET /search?q=`).
 

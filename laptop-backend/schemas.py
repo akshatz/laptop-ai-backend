@@ -92,6 +92,9 @@ class MessageCreate(BaseModel):
     # /models) for this question and later ones, Regenerate included.
     model: Optional[str] = None
 
+class QuestionEdit(BaseModel):
+    content: str = Field(pattern=r"\S")
+
 class MessageFeedback(BaseModel):
     # 1 = like, -1 = dislike, null clears it.
     rating: Optional[Literal[1, -1]] = None
@@ -131,6 +134,8 @@ class WebSource(BaseModel):
     url: str
 
 class AnswerVersion(BaseModel):
+    # The question it answered, when that was edited afterwards.
+    question: Optional[str] = None
     content: str
     feedback: Optional[int] = None
     created_at: datetime

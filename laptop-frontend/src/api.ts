@@ -62,7 +62,7 @@ export interface Message {
   // Answers only: how often this answer was regenerated.
   regenerations?: number;
   // Answers only: the versions Regenerate replaced, oldest first.
-  earlier_versions?: { content: string; feedback?: Feedback; created_at: string }[] | null;
+  earlier_versions?: { content: string; question?: string | null; feedback?: Feedback; created_at: string }[] | null;
   created_at?: string;
 }
 
@@ -240,6 +240,9 @@ export const api = {
   send: (chatId: string, content: string, model: string | undefined, onToken: (text: string) => void,
     onStatus: (text: string) => void) =>
     stream(`/chats/${chatId}/messages`, model ? { content, model } : { content }, onToken, onStatus),
+  edit: (chatId: string, messageId: string, content: string, onToken: (text: string) => void,
+    onStatus: (text: string) => void) =>
+    stream(`/chats/${chatId}/messages/${messageId}/edit`, { content }, onToken, onStatus),
   suggestions: (chatId: string) => request<string[]>(`/chats/${chatId}/suggestions`, undefined, 'POST'),
   stop: (chatId: string) => request<void>(`/chats/${chatId}/stop`, undefined, 'POST'),
   feedback: (days: number) => request<FeedbackDashboard>(`/feedback?days=${days}`),

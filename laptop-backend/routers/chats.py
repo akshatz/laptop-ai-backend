@@ -22,6 +22,7 @@ from db import get_db
 from models import ChatDocumentModel, MessageModel, UserChatModel, UserModel
 from sessions import current_user
 from schemas import (
+    QuestionEdit,
     SearchResult,
     MAX_DOCUMENTS_PER_INGEST, ChatCreate, ChatDocumentResponse, ChatResponse, DocumentIngest, DocumentIngestResponse,
     DeletedChat, DeletedDocument, DocumentItem, FeedbackDashboard, TrashResponse, UploadedDocument, FeedbackItem, FeedbackModelStats, MessageCreate, MessageFeedback, MessageResponse,
@@ -653,6 +654,22 @@ async def purge_document(document_id: uuid.UUID, user: UserModel = Depends(curre
     await db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
+def _no_answer(content: str) -> bool:
+    """A stopped answer's placeholder, or "couldn't find" (the model writes it with either apostrophe)."""
+    return content == STOPPED_REPLY or content.replace("’", "'").startswith(NO_SOURCES_REPLY.rstrip("."))
+
+def _history(messages: list) -> list:
+    """The chat so far as the model sees it. A question without a real answer is left out with it:
+    the model copied those replies as its answer to later questions."""
+    history = []
+    for m in messages:
+        if m.role == "assistant" and _no_answer(m.content):
+            if history and isinstance(history[-1], HumanMessage):
+                history.pop()
+            continue
+        history.append(AIMessage(content=m.content) if m.role == "assistant" else HumanMessage(content=m.content))
+    return history
+
 async def _generate(chat: UserChatModel, question: str, history: list,
                     rejected: tuple[str, str | None] | None = None,
                     on_token=None, found: dict | None = None,
@@ -872,11 +889,9 @@ async def send_message(chat_id: uuid.UUID, payload: MessageCreate, stream: bool 
     query = await db.execute(
         select(MessageModel).where(MessageModel.chat_id == chat_id).order_by(MessageModel.created_at)
     )
-    history = [
-        AIMessage(content=m.content) if m.role == "assistant" else HumanMessage(content=m.content)
-        for m in query.scalars().all()
-    ]
-    if MAX_QUESTIONS_PER_CHAT and sum(isinstance(m, HumanMessage) for m in history) >= MAX_QUESTIONS_PER_CHAT:
+    stored = query.scalars().all()
+    history = _history(stored)
+    if MAX_QUESTIONS_PER_CHAT and sum(m.role == "user" for m in stored) >= MAX_QUESTIONS_PER_CHAT:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="This chat already has its question. Start a new chat for another one.",
@@ -884,7 +899,7 @@ async def send_message(chat_id: uuid.UUID, payload: MessageCreate, stream: bool 
 
     # Like other chat apps, a chat still called "New Chat" is named after its first question
     # (laptop-frontend's titleFrom shows the same right away).
-    if not history and chat.title == "New Chat":
+    if not stored and chat.title == "New Chat":
         question = " ".join(payload.content.split())
         chat.title = question if len(question) <= 60 else question[:57].rstrip() + "…"
 
@@ -942,6 +957,60 @@ def _replace_answer(answer: MessageModel, content: str, web: dict) -> None:
     answer.feedback_comment = None
     answer.regenerations += 1
 
+@router.post("/chats/{chat_id}/messages/{message_id}/edit", response_model=MessageResponse)
+async def edit_question(chat_id: uuid.UUID, message_id: uuid.UUID, payload: QuestionEdit, stream: bool = False,
+                        user: UserModel = Depends(current_user), db: AsyncSession = Depends(get_db)):
+    """Changes the chat's latest question and answers it again. The new answer replaces the old one
+    in place, which stays readable with the question it answered. Counts as a regeneration."""
+    chat = await _own_chat(chat_id, user, db)
+    _check_model_allowed(chat.model_id, user)
+    _check_not_answering(chat_id)
+    messages = (await db.execute(
+        select(MessageModel).where(MessageModel.chat_id == chat_id).order_by(MessageModel.created_at)
+    )).scalars().all()
+    question_index = max((i for i, m in enumerate(messages) if m.role == "user"), default=None)
+    if question_index is None or messages[question_index].id != message_id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Only the latest question can be edited.")
+    question = messages[question_index]
+    # None when the question never got an answer.
+    answer = messages[question_index + 1] if question_index + 1 < len(messages) else None
+    if answer and MAX_REGENERATIONS and answer.regenerations >= MAX_REGENERATIONS:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"This answer was already regenerated {answer.regenerations} times.",
+        )
+    history = _history(messages[:question_index])
+    owner_id, answer_id = chat.user_id, answer.id if answer else None
+
+    async def save(session: AsyncSession, content: str, web: dict) -> MessageModel:
+        current = await session.get(MessageModel, answer_id) if answer_id else None
+        # Stopped before any text: the old question and answer both stay.
+        if current and not content:
+            return current
+        asked = await session.get(MessageModel, message_id)
+        if current:
+            old = asked.content
+            _replace_answer(current, content, web)
+            current.earlier_versions = [{**v, "question": v.get("question") or old}
+                                        for v in current.earlier_versions]
+        else:
+            current = MessageModel(chat_id=chat_id, user_id=owner_id, role="assistant",
+                                   content=content or STOPPED_REPLY, **web)
+            session.add(current)
+        asked.content = payload.content
+        await session.execute(update(UserChatModel).where(UserChatModel.id == chat_id)
+                              .values(updated_at=datetime.utcnow()))
+        await session.commit()
+        await session.refresh(current)
+        return current
+
+    if stream:
+        return _stream(chat, payload.content, history, save)
+
+    content, web_searched, web_results = await _generate(chat, payload.content, history)
+    saved = await save(db, content, _web_fields(web_searched, web_results))
+    return _out(saved, payload.content)
+
 @router.post("/chats/{chat_id}/messages/{message_id}/regenerate", response_model=MessageResponse)
 async def regenerate_answer(chat_id: uuid.UUID, message_id: uuid.UUID, stream: bool = False,
                             user: UserModel = Depends(current_user),
@@ -966,10 +1035,7 @@ async def regenerate_answer(chat_id: uuid.UUID, message_id: uuid.UUID, stream: b
     question_index = max((i for i, m in enumerate(messages[:-1]) if m.role == "user"), default=None)
     if question_index is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No question to answer.")
-    history = [
-        AIMessage(content=m.content) if m.role == "assistant" else HumanMessage(content=m.content)
-        for m in messages[:question_index]
-    ]
+    history = _history(messages[:question_index])
 
     # A 👎 (and its comment) tells the new answer what was wrong with this one.
     rejected = (answer.content, answer.feedback_comment) if answer.feedback == -1 else None

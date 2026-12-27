@@ -330,3 +330,9 @@ button.link { background: none; border: none; padding: 0; color: var(--accent); 
 .history-item .chat-dot.answering { background: #f59e0b; animation: pulse 1.2s ease-in-out infinite; }
 .history-item .chat-dot.failed { background: #dc2626; }
 .side-search { flex: none; margin: 0.6rem 0 0; font-size: 0.85rem; }
+
+.edit-question { width: 100%; }
+.edit-question textarea { box-sizing: border-box; width: 100%; padding: 0.6rem 0.95rem; border: 1px solid var(--border); border-radius: 18px; background: var(--user-bg); color: inherit; font: inherit; resize: vertical; }
+.edit-question div { display: flex; justify-content: flex-end; gap: 0.4rem; margin-top: 0.3rem; }
+.edit-question button { padding: 0.25rem 0.8rem; border: 1px solid var(--border); border-radius: 999px; background: none; color: inherit; font: inherit; font-size: 0.85rem; cursor: pointer; }
+.msg-actions .edited { color: var(--muted); font-size: 0.78rem; padding: 0.1rem 0.4rem; margin-right: auto; align-self: center; }
