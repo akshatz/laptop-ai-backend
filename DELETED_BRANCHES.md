@@ -142,6 +142,7 @@ For a branch with two PRs, the last commit belongs to the later one.
 | `docs/year-end-plan` | `8e846aadc34fe09c3af0beb03cdfddc986f5f2b9` | #125 | 2026-12-24 | — | Add the year-end plan (25–31 Dec) |
 | `feat/restore-chats-follow-ups` | `9c581bbc0a91588edd84b48313b3b8609c02239c` | #126 | 2026-12-27 | — | Restore deleted chats, follow-up suggestions, Python charts, Vite frontend |
 | `fix/deleted-branches-push` | `06c72c78c49b30c67df5db97bdb296f0963428fd` | #127 | 2026-12-27 | — | Deleted branches: push to main with a deploy key |
+| `feat/answering-indicator` | `d79a7ef9f455ed86a9e037182ea49dde29dd243e` | #128 | 2026-12-27 | 2026-12-27 | Chat status dot, question history, and fixes for charts and web search |
 <!-- deleted-branches:end -->
 
 ## Updating this list
