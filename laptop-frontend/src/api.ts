@@ -1,4 +1,4 @@
-// Every backend call goes through /api, which nginx (container) or Vite (dev) forwards to
+// Every backend call goes through /api, which Vite's server forwards to
 // laptop-backend with the prefix stripped. The session is an HttpOnly cookie set by the backend
 // after authentik sign-in; same-origin fetches send it automatically.
 const BASE = '/api';
@@ -29,6 +29,10 @@ export interface WebSource {
 
 // Figures laptop-backend read from an answer's text: labels against one unit.
 export interface AnswerChart {
+  // One plotly figure per chart type that suits the data, built by laptop-backend.
+  views: { type: string; name: string; figure: import('./screens/Plot').Figure }[];
+  selected: string;
+  note: string | null;
   prefix: string;
   suffix: string;
   // Column names when the answer had a table with several number columns (then points have `values`).
@@ -42,6 +46,8 @@ export interface Message {
   content: string;
   web_searched?: boolean;
   web_sources?: WebSource[];
+  // Latest answers only: suggested next questions.
+  follow_ups?: string[];
   // Answers only, when they list prices for two or more years.
   chart?: AnswerChart | null;
   // Answers only: 1 = like, -1 = dislike, null = not rated.
@@ -145,7 +151,7 @@ async function failed(res: Response): Promise<never> {
   const text = await res.text();
   let detail: unknown = text;
   try { detail = JSON.parse(text).detail ?? text; } catch { /* not JSON */ }
-  // nginx's own error page (the backend is down or restarting) is HTML: never show it as it is.
+  // A proxy's own error page is HTML: never show it as it is.
   if (typeof detail === 'string' && /^\s*<(!doctype|html)/i.test(detail)) {
     detail = [502, 503, 504].includes(res.status)
       ? 'The server is not reachable right now (it may be restarting).'
@@ -226,6 +232,7 @@ export const api = {
   send: (chatId: string, content: string, model: string | undefined, onToken: (text: string) => void,
     onStatus: (text: string) => void) =>
     stream(`/chats/${chatId}/messages`, model ? { content, model } : { content }, onToken, onStatus),
+  suggestions: (chatId: string) => request<string[]>(`/chats/${chatId}/suggestions`, undefined, 'POST'),
   stop: (chatId: string) => request<void>(`/chats/${chatId}/stop`, undefined, 'POST'),
   feedback: (days: number) => request<FeedbackDashboard>(`/feedback?days=${days}`),
   regenerate: (chatId: string, messageId: string, onToken: (text: string) => void,
