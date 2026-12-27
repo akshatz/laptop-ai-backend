@@ -39,7 +39,7 @@ CLIENT_SECRET = (db.secrets.get("custom_frontend_oidc_client_secret")
 # Origins laptop-frontend is served from; the callback must be one of them (and registered in
 # authentik/blueprints/custom-frontend-sso.yaml).
 FRONTEND_ORIGINS = {o.strip().rstrip("/") for o in os.environ.get("FRONTEND_ORIGINS", "").split(",") if o.strip()}
-# laptop-frontend's nginx strips /api before forwarding here.
+# laptop-frontend's proxy strips /api before forwarding here.
 CALLBACK_PATH = "/api/auth/callback"
 
 # Follow Open WebUI's session: Open WebUI's sign-in cookie (`token`, not HTTPS-only, SameSite=Lax)

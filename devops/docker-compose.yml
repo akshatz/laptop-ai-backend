@@ -841,16 +841,22 @@ services:
       - ai-network
 
   # 🖥️ CUSTOM FRONTEND: React chat UI for laptop-backend, its own app (../laptop-frontend).
-  # nginx serves the built app and forwards /api/* to laptop-backend:8000.
+  # Vite's development server: serves the app, reloads it on edits to src/ and forwards /api/* to
+  # laptop-backend:8000 (vite.config.ts).
   laptop-frontend:
     build:
       context: ../laptop-frontend
     container_name: local-dev-frontend
     restart: unless-stopped
     mem_limit: 1g
-    cpus: 0.5
+    cpus: 1.0
     ports:
-      - "8012:80"
+      - "8012:8012"
+    environment:
+      - BACKEND_URL=http://laptop-backend:8000
+    volumes:
+      - ../laptop-frontend/src:/app/src:ro
+      - ../laptop-frontend/index.html:/app/index.html:ro
     depends_on:
       - laptop-backend
     networks:

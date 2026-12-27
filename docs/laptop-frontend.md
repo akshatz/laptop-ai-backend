@@ -62,11 +62,11 @@ Every chart has a table of its figures under it.
 
 ## Running it
 
-`docker compose -f devops/docker-compose.yml up -d --build laptop-frontend` builds the app (Node stage: `npm ci`, `tsc`, `vite build`) and serves it with nginx at http://localhost:8012 and `http://<OPEN_WEBUI_HOST>:8012`. nginx forwards `/api/<path>` to `laptop-backend:8000/<path>` with the browser's `Host` (port included) and `X-Forwarded-Proto`, from which laptop-backend builds the callback URL (see [nginx.conf](../laptop-frontend/nginx.conf); 600 s read timeout, since answers from a CPU model can take minutes). Rebuild after changing the app.
+`docker compose -f devops/docker-compose.yml up -d --build laptop-frontend` starts Vite's development server at http://localhost:8012 and `http://<OPEN_WEBUI_HOST>:8012`. It forwards `/api/<path>` to `laptop-backend:8000/<path>` with the browser's `Host` (port included), from which laptop-backend builds the callback URL (see [vite.config.ts](../laptop-frontend/vite.config.ts)). Recreating the backend needs nothing on the frontend.
 
-**Without rebuilding the image** (for working on the UI): [devops/docker-compose.frontend-dist.yml](../devops/docker-compose.frontend-dist.yml) mounts `laptop-frontend/dist` read-only into nginx. Build once with `cd laptop-frontend && npm ci && npm run build`, recreate the service once with `docker compose -f devops/docker-compose.yml -f devops/docker-compose.frontend-dist.yml up -d --no-deps laptop-frontend`, and from then on a change needs only `npm run build` and a browser reload. `dist/` must exist before that first start. It is opt-in: a plain `up -d laptop-frontend` serves the image's own files again, and a fresh clone needs nothing extra. The backend has no such mount; its code is copied into its image.
+`laptop-frontend/src` and `index.html` are mounted into the container, so an edit shows in the browser by itself. Rebuild after changing dependencies, `vite.config.ts` or `tsconfig.json`. The development server doesn't check types (`npm run build` does), takes more memory than a static server and loads more slowly the first time; Vite doesn't recommend it for production. By host name (not an IP address or `localhost`) it refuses requests unless the name is added to `server.allowedHosts`.
 
-The container is limited to 1 GB of memory and half a CPU (`mem_limit`/`cpus` in compose); the limits apply to the running nginx, not to the image build.
+The container is limited to 1 GB of memory and one CPU (`mem_limit`/`cpus` in compose).
 
 ### One-time setup for sign-in
 
@@ -82,10 +82,8 @@ Plain HTTP on the LAN: the session cookie crosses the network unencrypted, as Op
 ```bash
 cd laptop-frontend
 npm install
-npm run dev        # http://localhost:5173, /api → http://localhost:8011 (override with BACKEND_URL)
+npm run dev        # http://localhost:8012 (stop the container first), /api → http://localhost:8011 (override with BACKEND_URL)
 npm run build      # type-check + production build into dist/
 ```
 
-Sign-in in dev mode needs `http://localhost:5173` in `FRONTEND_ORIGINS` and in the blueprint's redirect URIs.
-
-Dependencies are pinned to exact versions in `package.json`, with `package-lock.json` committed. CI's Build check builds the image (`frontend-build` job), which fails on type errors.
+Dependencies are pinned to exact versions in `package.json`, with `package-lock.json` committed. CI's Build check builds the image and runs `npm run build` in it (`frontend-build` job), which fails on type errors.

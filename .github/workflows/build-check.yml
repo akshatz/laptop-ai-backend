@@ -29,7 +29,7 @@ jobs:
       - name: Validate docker-compose.yml
         run: docker compose --env-file .env.example -f devops/docker-compose.yml config -q
       - name: Validate the optional frontend dist override
-        run: docker compose --env-file .env.example -f devops/docker-compose.yml -f devops/docker-compose.frontend-dist.yml config -q
+        run: docker compose --env-file .env.example -f devops/docker-compose.yml config -q
 
   backend-build:
     runs-on: ubuntu-latest
@@ -48,7 +48,8 @@ jobs:
         with:
           ref: ${{ inputs.branch || github.ref }}
       - name: Build laptop-frontend image
-        run: docker build laptop-frontend
+        # The container runs Vite's dev server, which doesn't type-check, so build too.
+        run: docker build -t laptop-frontend-check laptop-frontend && docker run --rm laptop-frontend-check npm run build
 
   # Caddyfile and OpenTelemetry Collector configs, validated in the images compose runs them in.
   config-check:

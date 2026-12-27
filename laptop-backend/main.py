@@ -12,7 +12,7 @@ from routers import admin, auth, chats, sso
 
 app = FastAPI(title="Laptop Dev Backend Engine", default_response_class=ORJSONResponse)
 
-# One line per request from laptop-frontend (through its nginx): method, path, status and how long the
+# One line per request from laptop-frontend (through its proxy): method, path, status and how long the
 # backend took, e.g. "POST /chats/<id>/messages -> 201 in 48213 ms" (answers on CPU take a while).
 # Path only, never the query string (the sign-in callback carries a code there). LOG_REQUEST_TIMING=false
 # turns it off; /health is left out.

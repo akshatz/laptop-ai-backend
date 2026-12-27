@@ -4,7 +4,7 @@
 # Registers laptop-frontend (the React chat UI for laptop-backend) as an OIDC application, so its
 # users sign in with the same authentik account (password + TOTP) as Open WebUI. laptop-backend is
 # the confidential client: it sends the browser to authentik and receives the callback through
-# laptop-frontend's nginx (/api/auth/callback). Keep the redirect URIs in sync with
+# laptop-frontend's proxy (/api/auth/callback). Keep the redirect URIs in sync with
 # FRONTEND_ORIGINS on laptop-backend.
 version: 1
 metadata:
