@@ -148,6 +148,7 @@ For a branch with two PRs, the last commit belongs to the later one.
 | `fix/deleted-branch-dates` | `57d6c11d9303d45057b35fe96cfec21f1bc463eb` | #131 | 2026-12-27 | 2026-12-27 | Deleted branches: take a missing deletion date from the pull request |
 | `feat/edit-question` | `14d96d222b4012c235eebc90936f3828e1598e15` | #132 | 2026-12-27 | 2026-12-27 | Edit a question and ask again |
 | `fix/edit-not-regeneration` | `6d5090a88dab54b6105c38105923cf5140eab93b` | #133 | 2026-12-27 | 2026-12-27 | Editing is separate from the Regenerate limit; add a favicon |
+| `docs/plan-next-five-days` | `254fc1ff9220d70e1ee224a4cc1b8f59e479afdf` | #134 | 2026-12-27 | 2026-12-27 | PLAN: the next five days |
 <!-- deleted-branches:end -->
 
 ## Updating this list
