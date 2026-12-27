@@ -4,6 +4,7 @@ from datetime import datetime
 from typing import List, Literal, Optional
 from pydantic import BaseModel, EmailStr, Field, computed_field, field_validator
 
+import chart_figures
 from answer_chart import chart_data
 
 DEFAULT_CHAT_MODEL = os.environ.get("DEFAULT_CHAT_MODEL", "llama3.2")
@@ -134,7 +135,16 @@ class ChartPoint(BaseModel):
     # One per name in AnswerChart.series, when the answer had a table with several number columns.
     values: List[float] = []
 
+class ChartView(BaseModel):
+    type: str
+    name: str
+    figure: dict
+
 class AnswerChart(BaseModel):
+    # The plotly figures (chart_figures.py): one per chart type that suits the data.
+    views: List[ChartView] = []
+    selected: str = "bar"
+    note: Optional[str] = None
     prefix: str = ""
     suffix: str = ""
     series: List[str] = []
@@ -161,12 +171,15 @@ class MessageResponse(BaseModel):
     def _stored_null(cls, value, info):
         return cls.model_fields[info.field_name].get_default() if value is None else value
 
+    # The question it answers, for the chart's title and type; not sent.
+    question: str = Field("", exclude=True)
+
     # Read from the text each time (answer_chart.py), so nothing extra is stored.
     @computed_field
     @property
     def chart(self) -> Optional[AnswerChart]:
         found = chart_data(self.content) if self.role == "assistant" else None
-        return AnswerChart(**found) if found else None
+        return AnswerChart(**found, **chart_figures.views(found, self.question)) if found else None
 
     class Config:
         from_attributes = True

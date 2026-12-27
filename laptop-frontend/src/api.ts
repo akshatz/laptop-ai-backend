@@ -1,4 +1,4 @@
-// Every backend call goes through /api, which nginx (container) or Vite (dev) forwards to
+// Every backend call goes through /api, which Vite's server forwards to
 // laptop-backend with the prefix stripped. The session is an HttpOnly cookie set by the backend
 // after authentik sign-in; same-origin fetches send it automatically.
 const BASE = '/api';
@@ -29,6 +29,10 @@ export interface WebSource {
 
 // Figures laptop-backend read from an answer's text: labels against one unit.
 export interface AnswerChart {
+  // One plotly figure per chart type that suits the data, built by laptop-backend.
+  views: { type: string; name: string; figure: import('./screens/Plot').Figure }[];
+  selected: string;
+  note: string | null;
   prefix: string;
   suffix: string;
   // Column names when the answer had a table with several number columns (then points have `values`).
@@ -147,7 +151,7 @@ async function failed(res: Response): Promise<never> {
   const text = await res.text();
   let detail: unknown = text;
   try { detail = JSON.parse(text).detail ?? text; } catch { /* not JSON */ }
-  // nginx's own error page (the backend is down or restarting) is HTML: never show it as it is.
+  // A proxy's own error page is HTML: never show it as it is.
   if (typeof detail === 'string' && /^\s*<(!doctype|html)/i.test(detail)) {
     detail = [502, 503, 504].includes(res.status)
       ? 'The server is not reachable right now (it may be restarting).'

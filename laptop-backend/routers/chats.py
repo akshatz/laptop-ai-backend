@@ -133,7 +133,12 @@ async def list_messages(chat_id: uuid.UUID, user: UserModel = Depends(current_us
     query = await db.execute(
         select(MessageModel).where(MessageModel.chat_id == chat_id).order_by(MessageModel.created_at)
     )
-    return query.scalars().all()
+    question, answers = "", []
+    for message in query.scalars().all():
+        answers.append(_out(message, question))
+        if message.role == "user":
+            question = message.content
+    return answers
 
 @router.put("/chats/{chat_id}/messages/{message_id}/feedback", response_model=MessageResponse)
 async def rate_message(chat_id: uuid.UUID, message_id: uuid.UUID, payload: MessageFeedback,
@@ -156,7 +161,12 @@ async def rate_message(chat_id: uuid.UUID, message_id: uuid.UUID, payload: Messa
     message.feedback_comment = (payload.comment or "").strip() or None
     await db.commit()
     await db.refresh(message)
-    return message
+    asked = (await db.execute(
+        select(MessageModel.content).where(MessageModel.chat_id == chat_id, MessageModel.role == "user",
+                                           MessageModel.created_at < message.created_at)
+        .order_by(MessageModel.created_at.desc()).limit(1)
+    )).scalar_one_or_none()
+    return _out(message, asked or "")
 
 @router.get("/feedback", response_model=FeedbackDashboard)
 async def feedback_dashboard(days: int = 30, user: UserModel = Depends(current_user), db: AsyncSession = Depends(get_db)):
@@ -701,6 +711,10 @@ def _web_fields(web_searched: bool, web_results: list[dict]) -> dict:
     return {"web_searched": web_searched,
             "web_sources": [{"title": r["title"], "url": r["url"]} for r in web_results]}
 
+def _out(message: MessageModel, question: str) -> MessageResponse:
+    """A stored answer with its chart, which is titled and typed after the question."""
+    return MessageResponse.model_validate(message).model_copy(update={"question": question})
+
 def _check_not_answering(chat_id: uuid.UUID) -> None:
     if chat_id in _RUNNING:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This chat is still being answered.")
@@ -731,7 +745,7 @@ def _stream(chat: UserChatModel, question: str, history: list, save, rejected=No
             content = "".join(parts) if generation.cancelled() else generation.result()[0]
             async with db.AsyncSessionLocal() as session:
                 message = await save(session, content, _web_fields(**found))
-                reply = MessageResponse.model_validate(message)
+                reply = _out(message, question)
             queue.put_nowait({"type": "done", "message": reply.model_dump(mode="json")})
         except HTTPException as exc:
             queue.put_nowait({"type": "error", "detail": exc.detail})
@@ -879,7 +893,7 @@ async def send_message(chat_id: uuid.UUID, payload: MessageCreate, stream: bool 
     await db.commit()
     await db.refresh(assistant_message)
 
-    return assistant_message
+    return _out(assistant_message, payload.content)
 
 def _replace_answer(answer: MessageModel, content: str, web: dict) -> None:
     """Puts a regenerated `content` in place of `answer`'s, keeping the replaced version."""
@@ -946,4 +960,4 @@ async def regenerate_answer(chat_id: uuid.UUID, message_id: uuid.UUID, stream: b
     chat.updated_at = datetime.utcnow()
     await db.commit()
     await db.refresh(answer)
-    return answer
+    return _out(answer, messages[question_index].content)
