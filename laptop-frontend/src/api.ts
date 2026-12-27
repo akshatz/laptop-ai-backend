@@ -23,6 +23,12 @@ export interface Chat {
   answering?: boolean;
 }
 
+export interface SearchResult {
+  chat_id: string;
+  title: string;
+  snippet: string;
+}
+
 export interface WebSource {
   title: string;
   url: string;
@@ -208,6 +214,7 @@ export const api = {
     request<{ authentik_logout_url: string | null }>(`/auth/logout${idle ? '?idle=true' : ''}`, undefined, 'POST'),
   models: () => request<{ default: string; models: string[]; max_questions_per_chat?: number; max_regenerations?: number }>('/models'),
   chats: () => request<Chat[]>('/chats'),
+  search: (q: string) => request<SearchResult[]>(`/search?q=${encodeURIComponent(q)}`),
   createChat: (model_id: string) => request<Chat>('/chats', { model_id }),
   messages: (chatId: string) => request<Message[]>(`/chats/${chatId}/messages`),
   ingest: (chatId: string, texts: string[]) =>
