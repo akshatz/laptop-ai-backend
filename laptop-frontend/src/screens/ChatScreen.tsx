@@ -578,6 +578,34 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
     setInput(at < earlier.length ? earlier[at] : draft);
   }
 
+  // A document sits above the message box until a question is sent, then goes with that question:
+  // the first one asked after it was uploaded.
+  const sentDocs = new Map<number, ChatDocument[]>();
+  const pendingDocs: ChatDocument[] = [];
+  for (const d of chatDocs) {
+    const at = messages.findIndex(m => m.role === 'user' && m.created_at
+      && new Date(m.created_at).getTime() >= new Date(d.created_at).getTime());
+    if (at < 0) pendingDocs.push(d);
+    else sentDocs.set(at, [...(sentDocs.get(at) ?? []), d]);
+  }
+  const chip = (d: ChatDocument) => (
+    <span key={d.id} className={'attachment ' + d.status}>
+      <a href={documentUrl(d.id)} target="_blank" rel="noreferrer"
+        title={d.status === 'failed' ? (d.error ?? 'Failed') : d.filename}>
+        {isImage(d.filename)
+          ? <img className="attachment-thumb" src={documentUrl(d.id)} alt="" loading="lazy" />
+          : <span aria-hidden="true">{fileIcon(d.filename)}</span>}
+        <span className="attachment-name">{d.filename}</span>
+        {d.status === 'embedding' && <span className="attachment-state">⏳</span>}
+        {d.status === 'failed' && <span className="attachment-state">⚠️</span>}
+      </a>
+      <button type="button" className="attachment-remove" onClick={() => removeAttachment(d)}
+        disabled={d.status === 'embedding' || busy}
+        aria-label={`Remove ${d.filename}`}
+        title={d.status === 'embedding' ? 'Can be removed once it is ready' : 'Remove from this chat'}>✕</button>
+    </span>
+  );
+
   return (
     <div className={'layout' + (sidebarOpen ? ' sidebar-open' : '') + (sidebarHidden ? ' sidebar-hidden' : '')}>
       <aside className="sidebar">
@@ -759,6 +787,9 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
                     </div>
                   )}
                   <div data-index={i} className={'msg ' + m.role + (m.id && m.id === regenerating && !partial ? ' regenerating' : '') + (latest ? '' : ' earlier')}>
+                    {sentDocs.has(i) && (
+                      <div className="attachments sent" aria-label="Attached documents">{sentDocs.get(i)!.map(chip)}</div>
+                    )}
                     <div className="bubble">{m.id && m.id === regenerating && partial ? partial : shown.content}</div>
                     {latest && m.chart && !(m.id === regenerating && partial) && <AnswerChartView chart={m.chart} />}
                     {m.id && m.id === regenerating && !partial && step && <div className="sources">{step}</div>}
@@ -846,25 +877,9 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
                 </div>
               )}
               <div className="composer-box">
-                {(chatDocs.length > 0 || uploads.some(u => u.status === 'uploading')) && (
-                  <div className="attachments" aria-label="Documents in this chat">
-                    {chatDocs.map(d => (
-                      <span key={d.id} className={'attachment ' + d.status}>
-                        <a href={documentUrl(d.id)} target="_blank" rel="noreferrer"
-                          title={d.status === 'failed' ? (d.error ?? 'Failed') : d.filename}>
-                          {isImage(d.filename)
-                            ? <img className="attachment-thumb" src={documentUrl(d.id)} alt="" loading="lazy" />
-                            : <span aria-hidden="true">{fileIcon(d.filename)}</span>}
-                          <span className="attachment-name">{d.filename}</span>
-                          {d.status === 'embedding' && <span className="attachment-state">⏳</span>}
-                          {d.status === 'failed' && <span className="attachment-state">⚠️</span>}
-                        </a>
-                        <button type="button" className="attachment-remove" onClick={() => removeAttachment(d)}
-                          disabled={d.status === 'embedding' || busy}
-                          aria-label={`Remove ${d.filename}`}
-                          title={d.status === 'embedding' ? 'Can be removed once it is ready' : 'Remove from this chat'}>✕</button>
-                      </span>
-                    ))}
+                {(pendingDocs.length > 0 || uploads.some(u => u.status === 'uploading')) && (
+                  <div className="attachments" aria-label="Documents to send">
+                    {pendingDocs.map(chip)}
                     {uploads.filter(u => u.status === 'uploading').map(u => (
                       <span key={u.key} className="attachment embedding">
                         <span aria-hidden="true">{fileIcon(u.filename)}</span>
