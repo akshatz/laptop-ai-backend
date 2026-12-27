@@ -67,6 +67,8 @@ class ChatCreate(BaseModel):
     model_id: str = DEFAULT_CHAT_MODEL
 
 class ChatResponse(BaseModel):
+    # An answer is being written in it right now.
+    answering: bool = False
     id: uuid.UUID
     user_id: uuid.UUID
     title: str

@@ -104,3 +104,13 @@ async def test_web_answers_report_their_steps(client, chat_id, chain, vector_sto
     assert [e["text"] for e in events if e["type"] == "status"] == [
         "Checking your documents…", "Searching the web and reading pages…",
         "Reading 1 web sources and writing the answer…"]
+
+
+async def test_the_chat_list_says_which_chats_are_being_answered(client, chat_id, chain, vector_store):
+    chain.hold = True
+    first = asyncio.create_task(_ask(client, chat_id))
+    await asyncio.sleep(0.3)
+    assert [c["answering"] for c in (await client.get("/chats")).json()] == [True]
+    await client.post(f"/chats/{chat_id}/stop")
+    await asyncio.wait_for(first, 5)
+    assert [c["answering"] for c in (await client.get("/chats")).json()] == [False]

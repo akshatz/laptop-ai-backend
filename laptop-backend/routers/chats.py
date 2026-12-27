@@ -95,7 +95,8 @@ async def list_chats(user: UserModel = Depends(current_user), db: AsyncSession =
         select(UserChatModel).where(UserChatModel.user_id == user.id, UserChatModel.deleted_at.is_(None))
         .order_by(UserChatModel.updated_at.desc())
     )
-    return query.scalars().all()
+    chats = query.scalars().all()
+    return [ChatResponse.model_validate(c).model_copy(update={"answering": c.id in _RUNNING}) for c in chats]
 
 @router.post("/chats", response_model=ChatResponse, status_code=status.HTTP_201_CREATED)
 async def create_chat(payload: ChatCreate, user: UserModel = Depends(current_user), db: AsyncSession = Depends(get_db)):

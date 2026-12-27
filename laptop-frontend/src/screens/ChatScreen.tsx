@@ -57,6 +57,14 @@ const stamp = (iso: string) => {
 // .messages' top padding plus .time-gap's top margin (styles.css).
 const TOP_GAP = 36;
 const NEW = 'new';
+const UNREAD_KEY = 'chats.unread';
+type Outcome = 'ready' | 'failed';
+// No answer at all (the question is still last), or a reply that opens by saying it has none:
+// laptop-backend's "nothing found" text, or the model's own wording of it.
+const NO_ANSWER = /^(I (couldn[’']t|could not|cannot|can[’']t) find|I (do not|don[’']t) have (any )?information)/i;
+const outcomeOf = (last?: Shown): Outcome =>
+  !last || last.role !== 'assistant' || NO_ANSWER.test(last.content)
+    ? 'failed' : 'ready';
 const PENDING_WINDOW_MS = 5 * 60_000;
 const POLL_PENDING_MS = 3000;
 function awaitingAnswer(list: Shown[]) {
@@ -91,10 +99,28 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
   const [status, setStatus] = useState(notice);
   const [models, setModels] = useState<string[]>(['llama3.2']);
   const [model, setModel] = useState('llama3.2');
-  const [chats, setChats] = useState<Chat[]>([]);
   const [chat, setChat] = useState<Chat | null>(null);
   const [messages, setMessages] = useState<Shown[]>([]);
   const [input, setInput] = useState('');
+  // ↑/↓ in the message box step through your earlier questions, from any chat, as in a terminal.
+  // Kept per person in this browser. `recall`: the one shown (null = not stepping) and what was typed.
+  const historyKey = `chat.asked.${user?.id}`;
+  const recall = useRef<{ at: number; draft: string } | null>(null);
+  const askedBefore = (): string[] => {
+    try {
+      const saved: string[] = JSON.parse(localStorage.getItem(historyKey) || '[]');
+      // The open chat's questions too, so it works for ones asked before this was kept.
+      const here = messages.filter(m => m.role === 'user').map(m => m.content);
+      return [...saved.filter(q => !here.includes(q)), ...new Set(here)];
+    } catch { return []; }
+  };
+  const remember = (question: string) => {
+    recall.current = null;
+    try {
+      const saved: string[] = JSON.parse(localStorage.getItem(historyKey) || '[]');
+      localStorage.setItem(historyKey, JSON.stringify([...saved.filter(q => q !== question), question].slice(-50)));
+    } catch { /* storage blocked */ }
+  };
   // Chats with an answer on its way from this page (an answer in one chat doesn't lock the others);
   // NEW while a new chat is being created for its first question.
   const [sending, setSending] = useState<string[]>([]);
@@ -122,9 +148,52 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
   // The open chat's last question is still being answered by an earlier page (see awaitingAnswer).
   const [waiting, setWaiting] = useState(false);
   const busy = sending.includes(chat?.id ?? NEW) || waiting;
+  // Chats with an outcome you haven't seen yet (kept per browser), for the sidebar's solid dot:
+  // green for an answer, red when there is none.
+  const [unread, setUnread] = useState<Record<string, Outcome>>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(UNREAD_KEY) || '{}');
+      return Array.isArray(saved) ? {} : saved;
+    } catch { return {}; }
+  });
+  useEffect(() => {
+    try { localStorage.setItem(UNREAD_KEY, JSON.stringify(unread)); } catch { /* storage blocked */ }
+  }, [unread]);
+  // The chat being read: none while another screen is open.
+  const reading = useRef<string | null>(null);
+  const markUnread = (id: string, outcome: Outcome) => {
+    if (reading.current !== id) setUnread(u => ({ ...u, [id]: outcome }));
+  };
+  const read = (id: string) => setUnread(u => {
+    if (!u[id]) return u;
+    const { [id]: _, ...rest } = u;
+    return rest;
+  });
+  // Answers the server is still writing that this page didn't ask for (after a reload, or from
+  // another tab): ask again until they're done, for the sidebar's dot.
+  const [chats, setChats] = useState<Chat[]>([]);
+  const answeringElsewhere = chats.some(c => c.answering);
+  useEffect(() => {
+    if (!answeringElsewhere) return;
+    const timer = setInterval(() => {
+      api.chats()
+        .then(list => {
+          chats.filter(c => c.answering && !list.find(x => x.id === c.id)?.answering).forEach(c => api.messages(c.id)
+            .then(ms => markUnread(c.id, outcomeOf(ms[ms.length - 1])))
+            .catch(() => {}));
+          setChats(cs => cs.map(c => ({ ...c, answering: list.find(x => x.id === c.id)?.answering })));
+        })
+        .catch(() => {});
+    }, POLL_PENDING_MS);
+    return () => clearInterval(timer);
+  }, [chats, answeringElsewhere]);
   // The chat on screen now, for answers that arrive after you've moved to another one.
   const shownChat = useRef<string | null>(null);
   shownChat.current = chat?.id ?? null;
+  reading.current = view === 'chat' ? shownChat.current : null;
+  useEffect(() => {
+    if (view === 'chat' && chat) read(chat.id);
+  }, [view, chat?.id, unread]);
   // The answers as far as they have arrived, by chat.
   const [streamed, setStreamed] = useState<Record<string, string>>({});
   const partial = (chat && streamed[chat.id]) || '';
@@ -368,6 +437,7 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
   async function ask(content: string) {
     if (!content || busy || chatFull) return;
     setStatus('');
+    remember(content);
     if (!chat) started(NEW);
     const target = await ensureChat();
     finished(NEW);
@@ -391,12 +461,14 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
         setChat(c => (c && c.id === target.id ? { ...c, model_id: switched } : c));
         setChats(cs => cs.map(c => (c.id === target.id ? { ...c, ...updated, title: c.title } : c)));
       }
+      markUnread(target.id, outcomeOf(reply));
       // Only into its own chat; another one opened meanwhile gets it from the server later.
       if (shownChat.current === target.id) {
         setMessages(m => (m.some(x => x.id === reply.id) ? m : [...m, reply]));
         suggest(target.id, reply.id);
       }
     } catch (err) {
+      markUnread(target.id, 'failed');
       fail('Failed to send message: ', err);
     } finally {
       forget(target.id);
@@ -425,10 +497,12 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
     setRegenerating(m.id);
     try {
       const reply = await api.regenerate(chat.id, m.id, receive(chat.id), report(chat.id));
+      markUnread(chatId, outcomeOf(reply));
       setMessages(ms => ms.map(x => (x.id === m.id ? reply : x)));
       suggest(chat.id, reply.id);
       setVersionShown(v => { const { [m.id!]: _, ...rest } = v; return rest; });
     } catch (err) {
+      markUnread(chatId, 'failed');
       fail('Could not regenerate the answer: ', err);
     } finally {
       setRegenerating(id => (id === m.id ? null : id));
@@ -463,7 +537,18 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
 
   // Enter sends, Shift+Enter adds a line.
   function onComposerKey(e: KeyboardEvent<HTMLTextAreaElement>) {
-    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); return; }
+    if ((e.key !== 'ArrowUp' && e.key !== 'ArrowDown') || e.shiftKey || e.altKey || e.ctrlKey || e.metaKey) return;
+    // ↑ starts only with the cursor at the very start, so it still moves between typed lines.
+    const box = e.currentTarget;
+    if (!recall.current && (e.key !== 'ArrowUp' || box.selectionStart !== 0 || box.selectionEnd !== 0)) return;
+    const earlier = askedBefore();
+    const at = (recall.current?.at ?? earlier.length) + (e.key === 'ArrowUp' ? -1 : 1);
+    if (at < 0 || !earlier.length) return;
+    e.preventDefault();
+    const draft = recall.current?.draft ?? input;
+    recall.current = at < earlier.length ? { at, draft } : null;
+    setInput(at < earlier.length ? earlier[at] : draft);
   }
 
   return (
@@ -516,7 +601,10 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
             <button type="button" key={c.id}
               className={'history-item' + (chat?.id === c.id && view === 'chat' ? ' active' : '')}
               onClick={() => openChat(c)} title={c.title}>
-              <span>{c.title}</span>
+              <span>{sending.includes(c.id) || c.answering
+                ? <i className="chat-dot answering" role="img" aria-label="Answering" title="Answering…" />
+                : unread[c.id] === 'failed' ? <i className="chat-dot failed" role="img" aria-label="No answer" title="Could not answer" />
+                : unread[c.id] && <i className="chat-dot" role="img" aria-label="Unread answer" title="New answer" />}{c.title}</span>
               <small>{new Date(c.created_at).toLocaleDateString()} · {c.model_id.replace(/:latest$/, '')}</small>
             </button>
           ))}
@@ -739,7 +827,7 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
                 )}
                 <textarea rows={1} value={input} disabled={busy} aria-busy={busy}
                   placeholder={busy ? 'Waiting for the answer…' : 'Send a message (Shift+Enter for a new line)'}
-                  onChange={e => setInput(e.target.value)} onKeyDown={onComposerKey} autoFocus />
+                  onChange={e => { recall.current = null; setInput(e.target.value); }} onKeyDown={onComposerKey} autoFocus />
                 <div className="composer-row">
                   <button type="button" className="composer-add" disabled={busy || !user}
                     onClick={() => attachRef.current?.click()}
