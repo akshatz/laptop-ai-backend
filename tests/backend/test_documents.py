@@ -90,7 +90,7 @@ async def test_documents_lists_and_opens_your_own(client, chat_id, vector_store,
 
 
 async def test_html_is_served_as_plain_text(client, chat_id, vector_store):
-    await client.post(f"/chats/{chat_id}/files", files=[("files", ("page.html", b"<script>alert(1)</script>", "text/html"))])
+    await client.post(f"/chats/{chat_id}/files", files=[("files", ("page.html", b"<p>Hi</p><script>alert(1)</script>", "text/html"))])
     doc_id = (await client.get("/documents")).json()[0]["id"]
     opened = await client.get(f"/documents/{doc_id}/file")
     assert opened.headers["content-type"].startswith("text/plain")

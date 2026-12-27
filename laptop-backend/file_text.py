@@ -1,6 +1,6 @@
 """Text from uploaded files, for adding them to a chat as context: PDF (pypdf, text layer only,
-no OCR), Word .docx (python-docx, paragraphs and tables) and plain text (.txt, .md, .csv, .json,
-.html, …). Raises UnsupportedFile for anything else, and for files with no text (e.g. a scanned
+no OCR), Word .docx (python-docx, paragraphs and tables) plain text (.txt, .md, .csv, .json, …)
+and HTML (.html, .htm: the text without tags, scripts and styles). Raises UnsupportedFile for anything else, and for files with no text (e.g. a scanned
 PDF without a text layer). Pictures (.png, .jpg, .webp, .gif) are read in the upload's background
 task by read_image, with both: a vision model in Ollama says what the picture shows (IMAGE_MODEL,
 default gemma3:4b; ~30 s for a screenshot on CPU), which OCR alone can't (on a screenshot of a chat
@@ -11,7 +11,9 @@ import asyncio
 import base64
 import io
 import os
+import re
 import subprocess
+from html.parser import HTMLParser
 from pathlib import Path
 
 from docx import Document as DocxDocument
@@ -40,6 +42,46 @@ class UnsupportedFile(ValueError):
     pass
 
 
+class _HtmlText(HTMLParser):
+    """An uploaded page's text. Unlike web_search's extractor for fetched pages, it keeps headers,
+    menus and short lines: in your own document those can be the content."""
+    SKIP = {"script", "style", "noscript", "template", "svg"}
+    BLOCK = {"p", "div", "br", "li", "ul", "ol", "h1", "h2", "h3", "h4", "h5", "h6", "tr", "table", "section",
+             "article", "header", "footer", "nav", "title", "pre", "blockquote", "dt", "dd"}
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.parts: list[str] = []
+        self.skipping = 0
+
+    def handle_starttag(self, tag, attrs):
+        if tag in self.SKIP:
+            self.skipping += 1
+        elif tag in self.BLOCK:
+            self.parts.append("\n")
+        elif tag in ("td", "th"):
+            self.parts.append(" | ")
+
+    def handle_endtag(self, tag):
+        if tag in self.SKIP and self.skipping:
+            self.skipping -= 1
+        elif tag in self.BLOCK:
+            self.parts.append("\n")
+
+    def handle_data(self, data):
+        if not self.skipping:
+            # Line breaks in the source aren't breaks on the page.
+            self.parts.append(re.sub(r"\s+", " ", data))
+
+
+def html_text(html: str) -> str:
+    parser = _HtmlText()
+    parser.feed(html)
+    parser.close()
+    lines = (re.sub(r"\s+", " ", line).strip(" |") for line in "".join(parser.parts).split("\n"))
+    return "\n".join(line for line in lines if line)
+
+
 def extract_text(filename: str, data: bytes) -> str:
     suffix = Path(filename).suffix.lower()
     if suffix == ".pdf":
@@ -58,6 +100,8 @@ def extract_text(filename: str, data: bytes) -> str:
             for row in table.rows:
                 parts.append(" | ".join(cell.text for cell in row.cells))
         text = "\n".join(parts)
+    elif suffix in (".html", ".htm"):
+        text = html_text(data.decode("utf-8", errors="replace"))
     elif suffix in TEXT_SUFFIXES:
         text = data.decode("utf-8", errors="replace")
     else:
