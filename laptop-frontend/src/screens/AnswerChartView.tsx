@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { AnswerChart } from '../api';
 import MultiChart from './MultiChart';
+import Plot, { type Trace } from './Plot';
 import { askedType, CHART_NAMES, slices, unsuitable, type ChartType } from './chartTypes';
 
 type Point = AnswerChart['points'][number];
@@ -16,107 +17,43 @@ function valueText(p: Point, amount: Amount) {
   ].filter(Boolean).join(', ');
 }
 
-const allValues = (points: Point[]) =>
-  points.flatMap(p => [p.low, p.high, p.base]).filter((v): v is number => v !== null);
 const isRanged = (points: Point[]) => points.some(p => p.low !== null || p.high !== null);
 
-function Bars({ points, amount }: { points: Point[]; amount: Amount }) {
-  const values = allValues(points);
-  const ranged = isRanged(points);
-  // Plain values are bars from zero; ranges are placed on their own scale.
-  const min = ranged ? Math.min(...values) : Math.min(0, ...values);
-  const max = ranged ? Math.max(...values) : Math.max(0, ...values);
-  const at = (v: number) => (max === min ? 50 : ((v - min) / (max - min)) * 100);
-  return (
-    <>
-      {points.map(p => {
-        const range = p.low !== null && p.high !== null;
-        const dot = p.base ?? (range ? null : p.low ?? p.high);
-        const bar = range ? [p.low!, p.high!] : !ranged && dot !== null ? [Math.min(0, dot), Math.max(0, dot)] : null;
-        const label = valueText(p, amount);
-        return (
-          <div key={p.label} className="price-row" title={`${p.label}: ${label}`}>
-            <span>{p.label}</span>
-            <span className="price-track" aria-hidden="true">
-              {bar && <span className="price-range" style={{ left: `${at(bar[0])}%`, width: `${at(bar[1]) - at(bar[0])}%` }} />}
-              {ranged && dot !== null && <span className="price-base" style={{ left: `${at(dot)}%` }} />}
-            </span>
-            <span>{label}</span>
-          </div>
-        );
-      })}
-    </>
-  );
-}
-
-// Upright bars from zero; a range floats from low to high, with a dot at the base.
-function Columns({ points, amount }: { points: Point[]; amount: Amount }) {
-  const max = Math.max(...allValues(points)) || 1;
-  const at = (v: number) => (v / max) * 100;
-  return (
-    <div className="chart-columns">
-      {points.map(p => {
-        const range = p.low !== null && p.high !== null;
-        const value = p.base ?? p.low ?? p.high;
-        const [from, to] = range ? [p.low!, p.high!] : [0, value ?? 0];
-        const label = valueText(p, amount);
-        return (
-          <div key={p.label} className="chart-column" title={`${p.label}: ${label}`}>
-            <span className="chart-column-value">{label}</span>
-            <span className="chart-column-track" aria-hidden="true">
-              <span className={'chart-column-bar' + (range ? ' range' : '')} style={{ bottom: `${at(from)}%`, height: `${at(to - from)}%` }} />
-              {range && p.base !== null && <span className="chart-column-base" style={{ bottom: `${at(p.base)}%` }} />}
-            </span>
-            <span>{p.label}</span>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-// The line joins the base (or single) values; a shaded band shows low to high where given.
-function Line({ points, amount }: { points: Point[]; amount: Amount }) {
-  const W = 640, H = 240, LEFT = 70, RIGHT = 20, TOP = 12, BOTTOM = 28;
-  const values = allValues(points);
-  const lowest = Math.min(...values), highest = Math.max(...values);
-  const pad = (highest - lowest) * 0.05 || Math.abs(highest) * 0.05 || 1;
-  const min = lowest - pad, max = highest + pad;
-  const x = (i: number) => LEFT + (i * (W - LEFT - RIGHT)) / (points.length - 1);
-  const y = (v: number) => TOP + ((max - v) / (max - min)) * (H - TOP - BOTTOM);
-  const indexed = points.map((p, i) => ({ p, i }));
-  const bases = indexed.filter(({ p }) => p.base !== null);
-  const ranges = indexed.filter(({ p }) => p.low !== null && p.high !== null);
-  const band = [
-    ...ranges.map(({ p, i }) => `${x(i)},${y(p.high!)}`),
-    ...[...ranges].reverse().map(({ p, i }) => `${x(i)},${y(p.low!)}`),
-  ].join(' ');
-  // Every label would overlap past about 8.
-  const every = Math.ceil(points.length / 8);
-  return (
-    <>
-      <svg className="chart-line" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Line chart; the values are listed below">
-        {[lowest, (lowest + highest) / 2, highest].map((v, k) => (
-          <g key={k}>
-            <line className="grid" x1={LEFT} x2={W - RIGHT} y1={y(v)} y2={y(v)} />
-            <text x={LEFT - 8} y={y(v) + 4} textAnchor="end">{amount(Math.round(v))}</text>
-          </g>
-        ))}
-        {ranges.length > 1 && <polygon className="band" points={band} />}
-        {bases.length > 1 && <polyline className="line" points={bases.map(({ p, i }) => `${x(i)},${y(p.base!)}`).join(' ')} />}
-        {indexed.map(({ p, i }) => (
-          <g key={p.label}>
-            {p.base !== null && <circle className="dot" cx={x(i)} cy={y(p.base)} r={5} />}
-            {i % every === 0 && <text x={x(i)} y={H - 8} textAnchor="middle">{p.label.slice(0, 10)}</text>}
-            {/* A wide invisible strip, so hovering anywhere above a label shows its values. */}
-            <rect className="hit" x={x(i) - 20} y={TOP} width={40} height={H - TOP - BOTTOM}>
-              <title>{`${p.label}: ${valueText(p, amount)}`}</title>
-            </rect>
-          </g>
-        ))}
-      </svg>
-    </>
-  );
+// The traces for one chart type. Colours are CSS var() names, resolved by Plot.
+function traces(chart: AnswerChart, type: ChartType, amount: Amount): Trace[] {
+  const { points } = chart;
+  const labels = points.map(p => p.label);
+  const text = points.map(p => valueText(p, amount));
+  if (type === 'pie') {
+    const parts = slices(chart);
+    return [{ type: 'pie', labels: parts.map(s => s.label), values: parts.map(s => s.value), sort: false,
+      marker: { colors: parts.map((_, i) => sliceColour(parts, i)) }, textinfo: 'percent' }];
+  }
+  if (type === 'stack') {
+    const parts = slices(chart);
+    return parts.map((s, i) => ({ type: 'bar', orientation: 'h', name: s.label, x: [s.value], y: ['Total'],
+      marker: { color: sliceColour(parts, i) }, hovertext: [`${s.label}: ${amount(s.value)}`], hoverinfo: 'text' }));
+  }
+  if (type === 'line') {
+    const ranges = points.filter(p => p.low !== null && p.high !== null);
+    const band = (key: 'low' | 'high'): Trace => ({ type: 'scatter', mode: 'lines', x: ranges.map(p => p.label),
+      y: ranges.map(p => p[key]), line: { width: 0 }, fill: key === 'high' ? 'tonexty' : 'none', opacity: 0.3,
+      marker: { color: 'var(--accent)' }, hoverinfo: 'skip' });
+    return [band('low'), band('high'), { type: 'scatter', mode: 'lines+markers', x: labels, y: points.map(p => p.base),
+      connectgaps: true, marker: { color: 'var(--accent)', size: 9 }, line: { color: 'var(--accent)' },
+      hovertext: text, hoverinfo: 'x+text' }];
+  }
+  // Bars and columns: from zero; a range floats from low to high, with a dot at the base.
+  const flat = type === 'bar';
+  const range = points.map(p => p.low !== null && p.high !== null);
+  const lengths = points.map((p, i) => (range[i] ? p.high! - p.low! : p.base ?? p.low ?? p.high));
+  const starts = points.map((p, i) => (range[i] ? p.low! : 0));
+  const dots = points.map((p, i) => (range[i] ? p.base : null));
+  const along = (values: (number | null)[]) => (flat ? { x: values, y: labels, orientation: 'h' } : { x: labels, y: values });
+  return [
+    { type: 'bar', ...along(lengths), base: starts, marker: { color: 'var(--accent)' }, hovertext: text, hoverinfo: 'text' },
+    { type: 'scatter', mode: 'markers', ...along(dots), marker: { color: 'var(--fg)', size: 9 }, hoverinfo: 'skip' },
+  ];
 }
 
 const sliceColour = (parts: { other?: boolean }[], i: number) =>
@@ -160,48 +97,6 @@ function DataTable({ chart, type, amount }: { chart: AnswerChart; type: ChartTyp
   );
 }
 
-// One bar for the total, split by label.
-function Stacked({ chart, amount }: { chart: AnswerChart; amount: Amount }) {
-  const parts = slices(chart);
-  const total = parts.reduce((sum, s) => sum + s.value, 0);
-  return (
-    <div className="chart-stack">
-      <div className="chart-stack-bar" role="img" aria-label="Stacked bar; the values are listed below">
-        {parts.map((s, i) => (
-          <span key={s.label} title={`${s.label}: ${amount(s.value)}`}
-            style={{ flexGrow: s.value, background: sliceColour(parts, i) }} />
-        ))}
-      </div>
-      <p className="muted">Total: {amount(total)}</p>
-    </div>
-  );
-}
-
-function Pie({ chart, amount }: { chart: AnswerChart; amount: Amount }) {
-  const parts = slices(chart);
-  const total = parts.reduce((sum, s) => sum + s.value, 0);
-  let done = 0;
-  const corner = (share: number) => {
-    const angle = 2 * Math.PI * share - Math.PI / 2;
-    return `${100 + 96 * Math.cos(angle)},${100 + 96 * Math.sin(angle)}`;
-  };
-  return (
-    <div className="chart-pie">
-      <svg viewBox="0 0 200 200" role="img" aria-label="Pie chart; the values are listed beside it">
-        {parts.map((s, i) => {
-          const from = done / total, to = (done += s.value) / total;
-          return (
-            <path key={s.label} fill={sliceColour(parts, i)}
-              d={`M100,100 L${corner(from)} A96,96 0 ${to - from > 0.5 ? 1 : 0} 1 ${corner(to)} Z`}>
-              <title>{`${s.label}: ${amount(s.value)}`}</title>
-            </path>
-          );
-        })}
-      </svg>
-    </div>
-  );
-}
-
 // The figures an answer lists, label by label. Every value is also written out, so the chart reads
 // without colour or hovering. The type named in the question shows first, if it suits the data.
 function SingleChart({ chart, question }: { chart: AnswerChart; question: string }) {
@@ -226,11 +121,13 @@ function SingleChart({ chart, question }: { chart: AnswerChart; question: string
           ))}
         </div>
       )}
-      {type === 'bar' && <Bars points={chart.points} amount={amount} />}
-      {type === 'column' && <Columns points={chart.points} amount={amount} />}
-      {type === 'line' && <Line points={chart.points} amount={amount} />}
-      {type === 'pie' && <Pie chart={chart} amount={amount} />}
-      {type === 'stack' && <Stacked chart={chart} amount={amount} />}
+      <Plot name={question} data={traces(chart, type, amount)} layout={{
+        height: type === 'bar' ? Math.max(200, 36 * chart.points.length + 80) : type === 'stack' ? 200 : 300,
+        barmode: type === 'stack' ? 'stack' : 'overlay',
+        showlegend: type === 'pie' || type === 'stack',
+        ...(type === 'bar' ? { yaxis: { autorange: 'reversed', type: 'category', automargin: true } }
+          : type === 'stack' ? {} : { xaxis: { type: 'category', automargin: true } }),
+      }} />
       <DataTable chart={chart} type={type} amount={amount} />
     </figure>
   );
