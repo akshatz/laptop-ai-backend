@@ -27,7 +27,7 @@ For a branch with two PRs, the last commit belongs to the later one.
 
 ## Branches
 
-"Deleted" is the UTC date GitHub's event log recorded for the deletion (or the date the workflow ran for it); "—" means it wasn't recorded, which is the case for branches deleted before 2026-10-03.
+"Deleted" is the UTC date GitHub's event log recorded for the deletion (or the date the workflow ran for it), or else the date on the pull request's timeline; "—" means neither has it.
 
 <!-- deleted-branches:start -->
 | Branch | Last commit | PR | Merged | Deleted | What it was |

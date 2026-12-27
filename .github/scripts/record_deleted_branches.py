@@ -9,6 +9,8 @@ it missed), or by hand from anywhere in the repo with an authenticated `gh`:
 It only adds rows, and fills in a deletion date that wasn't known yet. It never removes or rewrites
 a row, so the file stays a record after GitHub's event log (90 days) has forgotten a deletion.
 
+A deletion date the event log doesn't have comes from the pull request's timeline.
+
 A branch counts as deleted when it isn't on GitHub now but a pull request was made from it or the
 event log recorded its deletion. Its last commit is the head of its last pull request (GitHub keeps
 those as refs/pull/<n>/head after the branch is gone); without a pull request, the head of its last
@@ -115,6 +117,17 @@ def found_rows(repo: str) -> list[dict]:
     return rows
 
 
+def deleted_date(repo: str, row: dict) -> str:
+    """When the branch of `row`'s last pull request was deleted, from that PR's timeline, which
+    keeps it; the event log is often days behind, or has forgotten it."""
+    numbers = [int(n) for n in re.findall(r"#(\d+)", row["pr"])]
+    if not numbers:
+        return UNKNOWN
+    times = gh_lines(f"repos/{repo}/issues/{max(numbers)}/timeline?per_page=100",
+                     '.[] | select(.event == "head_ref_deleted") | .created_at')
+    return max(times)[:10] if times else UNKNOWN
+
+
 def main() -> None:
     repo = os.environ.get("GITHUB_REPOSITORY") or gh("repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner").strip()
     text = FILE.read_text()
@@ -135,6 +148,13 @@ def main() -> None:
         if old["deleted"] == UNKNOWN and new["deleted"] != UNKNOWN:
             old["deleted"] = new["deleted"]
             dated.append(new["branch"])
+
+    # Only the rows still without a date: one request each.
+    for row in rows:
+        if row["deleted"] == UNKNOWN:
+            row["deleted"] = deleted_date(repo, row)
+            if row["deleted"] != UNKNOWN:
+                dated.append(row["branch"])
 
     rows.sort(key=sort_key)
     body = "\n".join(TABLE_HEAD + [render(r) for r in rows])
