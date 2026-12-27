@@ -56,6 +56,7 @@ const stamp = (iso: string) => {
 };
 // .messages' top padding plus .time-gap's top margin (styles.css).
 const TOP_GAP = 36;
+const NEW = 'new';
 const PENDING_WINDOW_MS = 5 * 60_000;
 const POLL_PENDING_MS = 3000;
 function awaitingAnswer(list: Shown[]) {
@@ -94,7 +95,11 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
   const [chat, setChat] = useState<Chat | null>(null);
   const [messages, setMessages] = useState<Shown[]>([]);
   const [input, setInput] = useState('');
-  const [sending, setSending] = useState(false);
+  // Chats with an answer on its way from this page (an answer in one chat doesn't lock the others);
+  // NEW while a new chat is being created for its first question.
+  const [sending, setSending] = useState<string[]>([]);
+  const started = (id: string) => setSending(ids => [...ids, id]);
+  const finished = (id: string) => setSending(ids => ids.filter(x => x !== id));
   const [view, setView] = useState<View>(() => readRoute().view);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   // Wide screens: ☰ / « hide the sidebar completely (remembered per browser); phones keep the overlay.
@@ -116,16 +121,24 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
   const [regenerating, setRegenerating] = useState<string | null>(null);
   // The open chat's last question is still being answered by an earlier page (see awaitingAnswer).
   const [waiting, setWaiting] = useState(false);
-  const busy = sending || waiting;
-  // The answer as far as it has arrived, and the chat it belongs to.
-  const [streamed, setStreamed] = useState<{ chatId: string; text: string } | null>(null);
-  const partial = streamed && streamed.chatId === chat?.id ? streamed.text : '';
-  // The step laptop-backend is on, shown until the answer's text starts.
-  const [progress, setProgress] = useState<{ chatId: string; text: string } | null>(null);
-  const step = progress && progress.chatId === chat?.id ? progress.text : '';
-  const report = (chatId: string) => (text: string) => setProgress({ chatId, text });
+  const busy = sending.includes(chat?.id ?? NEW) || waiting;
+  // The chat on screen now, for answers that arrive after you've moved to another one.
+  const shownChat = useRef<string | null>(null);
+  shownChat.current = chat?.id ?? null;
+  // The answers as far as they have arrived, by chat.
+  const [streamed, setStreamed] = useState<Record<string, string>>({});
+  const partial = (chat && streamed[chat.id]) || '';
+  // The step laptop-backend is on, by chat, shown until the answer's text starts.
+  const [progress, setProgress] = useState<Record<string, string>>({});
+  const step = (chat && progress[chat.id]) || '';
+  const report = (chatId: string) => (text: string) => setProgress(p => ({ ...p, [chatId]: text }));
   const receive = (chatId: string) => (text: string) =>
-    setStreamed(s => ({ chatId, text: (s?.chatId === chatId ? s.text : '') + text }));
+    setStreamed(s => ({ ...s, [chatId]: (s[chatId] ?? '') + text }));
+  const forget = (chatId: string) => {
+    setStreamed(({ [chatId]: _, ...rest }) => rest);
+    setProgress(({ [chatId]: _, ...rest }) => rest);
+    finished(chatId);
+  };
   // Index of the message just copied, for a short "Copied" confirmation.
   const [copied, setCopied] = useState<number | null>(null);
   // Which version of a regenerated answer is shown (index into earlier versions + the latest);
@@ -325,7 +338,7 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
       const lastQuestion = list.map(m => m.role).lastIndexOf('user');
       setAnchor(null);
       requestAnimationFrame(() => setAnchor(lastQuestion >= 0 ? lastQuestion : null));
-      setWaiting(awaitingAnswer(list));
+      setWaiting(!sending.includes(c.id) && awaitingAnswer(list));
       setChat(c);
       // The picker shows the chat's model; a change applies from the next question.
       setModel(withTag(c.model_id));
@@ -355,9 +368,12 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
   async function ask(content: string) {
     if (!content || busy || chatFull) return;
     setStatus('');
-    setSending(true);
+    if (!chat) started(NEW);
     const target = await ensureChat();
-    if (!target) { setSending(false); return; }
+    finished(NEW);
+    if (!target) return;
+    started(target.id);
+    shownChat.current = target.id;
     const first = messages.length === 0;
     setInput('');
     setAnchor(messages.length);
@@ -375,14 +391,15 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
         setChat(c => (c && c.id === target.id ? { ...c, model_id: switched } : c));
         setChats(cs => cs.map(c => (c.id === target.id ? { ...c, ...updated, title: c.title } : c)));
       }
-      setMessages(m => [...m, reply]);
-      suggest(target.id, reply.id);
+      // Only into its own chat; another one opened meanwhile gets it from the server later.
+      if (shownChat.current === target.id) {
+        setMessages(m => (m.some(x => x.id === reply.id) ? m : [...m, reply]));
+        suggest(target.id, reply.id);
+      }
     } catch (err) {
       fail('Failed to send message: ', err);
     } finally {
-      setStreamed(null);
-      setProgress(null);
-      setSending(false);
+      forget(target.id);
     }
   }
 
@@ -403,7 +420,8 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
   async function regenerate(m: Shown) {
     if (!chat || !m.id || busy) return;
     setStatus('');
-    setSending(true);
+    const chatId = chat.id;
+    started(chatId);
     setRegenerating(m.id);
     try {
       const reply = await api.regenerate(chat.id, m.id, receive(chat.id), report(chat.id));
@@ -413,10 +431,8 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
     } catch (err) {
       fail('Could not regenerate the answer: ', err);
     } finally {
-      setStreamed(null);
-      setProgress(null);
-      setRegenerating(null);
-      setSending(false);
+      setRegenerating(id => (id === m.id ? null : id));
+      forget(chatId);
     }
   }
 
@@ -667,7 +683,7 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
                   </Fragment>
                   );
                 })}
-                {busy && !regenerating && <div className="msg assistant"><div className={'bubble' + (partial ? '' : ' typing')}>{partial || (waiting ? 'Still answering…' : step || 'Thinking…')}</div></div>}
+                {busy && !messages.some(x => x.id === regenerating) && <div className="msg assistant"><div className={'bubble' + (partial ? '' : ' typing')}>{partial || (waiting ? 'Still answering…' : step || 'Thinking…')}</div></div>}
                 <div ref={endRef} />
                 {anchor !== null && <div aria-hidden="true" style={{ height: spacer }} />}
               </div>
