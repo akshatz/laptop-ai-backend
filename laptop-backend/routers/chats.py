@@ -17,6 +17,7 @@ import answer_chart
 import chat_service
 import db
 import file_text
+import market_data
 import web_search
 from db import get_db
 from models import ChatDocumentModel, MessageModel, UserChatModel, UserModel
@@ -699,10 +700,17 @@ async def _generate(chat: UserChatModel, question: str, history: list,
     # sources (nothing found → NO_SOURCES_REPLY without asking the model); a NO request (recipes,
     # writing, translation, maths, greetings) may use the model's own knowledge.
     previous = next((m.content for m in reversed(history) if isinstance(m, HumanMessage)), None)
-    web_searched = await web_search.needs_web_search(question, previous)
-    if web_searched:
-        on_status("Searching the web and reading pages…")
-    web_results = await web_search.search(question, previous) if web_searched else []
+    # Price questions get figures from the market-data service first; they're listed with the web
+    # results, so they're cited, shown as sources and held to the sources-only rules alike.
+    market = await market_data.lookup(question, previous)
+    if market and market_data.is_enough(question):
+        web_searched, web_results = True, market
+    else:
+        web_searched = await web_search.needs_web_search(question, previous)
+        if web_searched:
+            on_status("Searching the web and reading pages…")
+        web_results = market + (await web_search.search(question, previous) if web_searched else [])
+        web_searched = web_searched or bool(market)
     if found is not None:
         found.update(web_searched=web_searched, web_results=web_results)
     if web_results:

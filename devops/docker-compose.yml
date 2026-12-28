@@ -828,6 +828,9 @@ services:
       - LOG_REQUEST_TIMING=${LOG_REQUEST_TIMING:-true}
       # laptop-frontend signs non-admins out after this many minutes without activity; 0 = never.
       - IDLE_SIGNOUT_MINUTES=${IDLE_SIGNOUT_MINUTES:-180}
+      # Share and index prices from the market-data service (market_data.py); off without the key.
+      - MARKET_DATA_URL=http://market-data:8000/mcp
+      - MARKET_DATA_API_KEY=${MARKET_DATA_API_KEY:-}
     volumes:
       - laptop-backend-logs:/var/log/laptop-backend
     depends_on:

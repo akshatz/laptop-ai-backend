@@ -55,3 +55,7 @@ bao kv patch apps/default/custom-backend openrouter_api_key="$OPENROUTER_API_KEY
 ```
 
 then restart `laptop-backend` (secrets are read at start). See also [cloud-models.md](cloud-models.md).
+
+## Market data
+
+A share or index price question naming a ticker (`BEL`), an index (`Sensex`, `Nifty`) or a company (`Infosys share price`) gets figures from the `market-data` service (`market_data.py`): latest close and a rule-based signal, plus five years of closes for questions about the years ahead. They appear as numbered sources. Forecast and news questions search the web as well. NSE is assumed unless the question says BSE, NYSE or US. If the service is down or `MARKET_DATA_API_KEY` is empty, the question is handled as before.
