@@ -168,3 +168,9 @@ async def test_a_dated_question_gets_that_days_close(monkeypatch):
     [holiday] = await market_data.lookup("Sensex on 2 October 2025")
     assert holiday["content"].startswith("There was no trading in S&P BSE SENSEX (^BSESN) on 2025-10-02. ")
     assert "82531" not in holiday["content"]
+
+
+@pytest.mark.parametrize("question", ["Why BUY?", "why buy"])
+def test_why_buy_is_about_the_previous_company(question):
+    assert market_data.symbols(question) == []
+    assert web_search.about_market(question, "BEL share price?")
