@@ -153,6 +153,7 @@ For a branch with two PRs, the last commit belongs to the later one.
 | `feat/market-data-service` | `27b8396c4a8994b221111ccde6a400a3b1be3978` | #135, #136 | 2026-12-28 | 2026-12-28 | Label live quotes correctly and stop the answer copying the prompt |
 | `feat/eval-laptop-backend` | `dd886ea5d90a4318195d56ba81a36dbe1e6ba2c2` | #137 | 2026-12-28 | 2026-12-28 | Feat/eval laptop backend |
 | `fix/forecast-company-search` | `2e4a6218a645eeeaeffe628a8b7df7d196e9230a` | #138 | 2026-12-28 | 2026-12-28 | laptop-backend: dated price questions and company search for forecasts |
+| `fix/search-organisations` | `e53701281882e24d364abd9e240a28ea5b9b2d78` | #139 | 2026-12-28 | 2026-12-28 | laptop-backend: always search questions that name an organisation |
 <!-- deleted-branches:end -->
 
 ## Updating this list
