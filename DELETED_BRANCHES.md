@@ -162,6 +162,7 @@ For a branch with two PRs, the last commit belongs to the later one.
 | `feat/usage-kpi` | `3a4dc7ac9aa469098d571b519fc34511e897d0c0` | #145 | 2026-12-28 | 2026-12-28 | laptop-frontend: My usage and KPI pages, icon buttons under questions |
 | `feat/sidebar-management` | `c65f95829b07017fd9f4be5caa2f7579d7a2f184` | #146 | 2026-12-28 | 2026-12-28 | Group sidebar pages under a Management heading |
 | `fix/broad-stock-picks` | `fe155924fe8de45164dbd65d51850598bf337f63` | #147 | 2026-12-28 | 2026-12-28 | Don't pick stocks when none are named; update roadmap and plan status |
+| `fix/price-history-summary` | `790a475fbd185418b96e2ca3df27f020f4116faf` | #148 | 2026-12-28 | 2026-12-28 | Answer price history questions with a summary and graph |
 <!-- deleted-branches:end -->
 
 ## Updating this list
