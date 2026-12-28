@@ -19,6 +19,7 @@ import db
 import file_text
 import market_data
 import stock_csv
+import tracing
 import usage
 import web_search
 from db import get_db
@@ -687,6 +688,7 @@ def _history(messages: list) -> list:
         history.append(AIMessage(content=m.content) if m.role == "assistant" else HumanMessage(content=m.content))
     return history
 
+@tracing.traced("answer")
 async def _generate(chat: UserChatModel, question: str, history: list,
                     rejected: tuple[str, str | None] | None = None,
                     on_token=None, found: dict | None = None,
@@ -700,11 +702,15 @@ async def _generate(chat: UserChatModel, question: str, history: list,
     web_searched/web_results as soon as they're known, so a stopped answer keeps its sources.
     Returns (answer, web_searched, web_results); 502 when Ollama can't be reached."""
     _cancel_suggestions()
+    # The internal id only, never a name or email: enough to filter traces by person.
+    tracing.current().set_attribute("user_id", str(chat.user_id))
     on_status("Checking your documents…")
     try:
-        retrieved_docs = await chat_service.vector_store.asimilarity_search(
-            question, k=4, expr=f'chat_id == "{chat.id}"'
-        )
+        with tracing.span("documents") as step:
+            retrieved_docs = await chat_service.vector_store.asimilarity_search(
+                question, k=4, expr=f'chat_id == "{chat.id}"'
+            )
+            step.set_attribute("chunks", len(retrieved_docs))
     except Exception:
         retrieved_docs = []
     context_parts = []
@@ -723,7 +729,9 @@ async def _generate(chat: UserChatModel, question: str, history: list,
         if on_token:
             on_token(market_data.NO_PICKS_REPLY)
         return market_data.NO_PICKS_REPLY, False, []
-    market = await market_data.lookup(question, previous)
+    with tracing.span("market_data") as step:
+        market = await market_data.lookup(question, previous)
+        step.set_attribute("sources", len(market))
     if market and market_data.is_enough(question):
         web_searched, web_results = True, market
     else:
@@ -769,16 +777,22 @@ async def _generate(chat: UserChatModel, question: str, history: list,
     # so a wrong estimate is easy to spot.
     head = "".join(f"{r['content'].splitlines()[0]} [{i}]\n\n" for i, r in enumerate(market, start=1))
     try:
-        if on_token is None:
-            content = (await chain.ainvoke(inputs)).content
-        else:
-            content = ""
-            if head:
-                on_token(head)
-            async for chunk in chain.astream(inputs):
-                if chunk.content:
-                    content += chunk.content
-                    on_token(chunk.content)
+        with tracing.span("llm", model=chat.model_id) as step:
+            if on_token is None:
+                reply = await chain.ainvoke(inputs)
+                content = reply.content
+                _count_tokens(step, reply)
+            else:
+                content = ""
+                if head:
+                    on_token(head)
+                async for chunk in chain.astream(inputs):
+                    _count_tokens(step, chunk)
+                    if chunk.content:
+                        if not content:
+                            step.add_event("first_token")
+                        content += chunk.content
+                        on_token(chunk.content)
     except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
@@ -786,6 +800,13 @@ async def _generate(chat: UserChatModel, question: str, history: list,
         )
 
     return head + _without_stray_refusal(content), web_searched, web_results
+
+def _count_tokens(step, message) -> None:
+    """Token counts, where the model reports them (Ollama does, on the last streamed piece)."""
+    usage_data = getattr(message, "usage_metadata", None)
+    if usage_data:
+        step.set_attribute("input_tokens", usage_data["input_tokens"])
+        step.set_attribute("output_tokens", usage_data["output_tokens"])
 
 def _without_stray_refusal(content: str) -> str:
     """Drops a closing "I couldn't find this…" line that the small model adds under a real answer."""

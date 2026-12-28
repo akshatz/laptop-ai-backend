@@ -61,3 +61,11 @@ then restart `laptop-backend` (secrets are read at start). See also [cloud-model
 A share or index price question naming a ticker (`BEL`), an index (`Sensex`, `Nifty`) or a company (`Infosys share price`) gets figures from the `market-data` service (`market_data.py`): latest close and a rule-based signal, plus five years of closes for questions about the years ahead. They appear as numbered sources. A price trend or history question gets a short summary (change, highest and lowest close; a year unless a period is named), not every day, with a line graph of up to 12 closes. A question about a past day (`Sensex on 1st Oct`, `yesterday`) gets that day's close and change instead. A plain price question is answered with those figures directly, without the chat model. Forecast and news questions search the web as well, by the company's name, and drop pages about anything else. NSE is assumed unless the question says BSE, NYSE or US. If the service is down or `MARKET_DATA_API_KEY` is empty, the question is handled as before.
 
 Questions naming an organisation (`State Bank of India`, `Tata Sons`) are always searched, without asking the decision model (`web_search.about_organisation`); writing requests that mention one are not.
+
+## Tracing
+
+Each answer is one trace in OpenObserve (**Traces**, service `laptop-backend`): `answer`, with spans for
+the documents lookup, market data, the web decision, the search query, each search, page reading and the
+model call (token counts, and when the first token arrived). The `answer` span has the internal `user_id`
+(`users.id` in Postgres) to filter by person. No question or answer text, name or email is sent. It is on
+when `OPENOBSERVE_BASIC_AUTH` is set.
