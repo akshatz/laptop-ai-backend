@@ -18,11 +18,13 @@ import chat_service
 import db
 import file_text
 import market_data
+import usage
 import web_search
 from db import get_db
 from models import ChatDocumentModel, MessageModel, UserChatModel, UserModel
 from sessions import current_user
-from schemas import (
+from routers.admin import admin_user
+from schemas import (UsageReport, 
     QuestionEdit,
     SearchResult,
     MAX_DOCUMENTS_PER_INGEST, ChatCreate, ChatDocumentResponse, ChatResponse, DocumentIngest, DocumentIngestResponse,
@@ -778,6 +780,20 @@ def _without_stray_refusal(content: str) -> str:
 _RUNNING: dict[uuid.UUID, asyncio.Task] = {}
 _JOBS: set[asyncio.Task] = set()
 STOPPED_REPLY = "(Stopped before an answer.)"
+
+async def _usage(db: AsyncSession, days: int, user_id=None):
+    return await usage.report(db, days, user_id, MAX_REGENERATIONS,
+                              (STOPPED_REPLY, NO_SOURCES_REPLY.rstrip(".")))
+
+@router.get("/usage", response_model=UsageReport)
+async def my_usage(days: int = 30, user: UserModel = Depends(current_user), db: AsyncSession = Depends(get_db)):
+    """Your own counts over the last `days` days."""
+    return await _usage(db, days, user.id)
+
+@router.get("/admin/kpi", response_model=UsageReport, tags=["admin"])
+async def kpi(days: int = 30, admin: UserModel = Depends(admin_user), db: AsyncSession = Depends(get_db)):
+    """Everyone's counts, for admins."""
+    return await _usage(db, days)
 # Follow-up suggestions being written. A new question cancels them all: on CPU they would
 # otherwise hold up its answer.
 _SUGGESTING: set[asyncio.Task] = set()

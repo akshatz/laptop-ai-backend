@@ -95,3 +95,4 @@ npm run build      # type-check + production build into dist/
 ```
 
 Dependencies are pinned to exact versions in `package.json`, with `package-lock.json` committed. CI's Build check builds the image and runs `npm run build` in it (`frontend-build` job), which fails on type errors.
+\n## My usage and KPI\n\n**📈 My usage** shows your own counts for the last 7, 30, 90 or 365 days: questions, chats, web searches, documents, answers not given, regenerations and ratings, by day and model. Admins also have **🎯 KPI**: the same totals for everyone, with active users. Neither shows questions, answers or names. Response times are not recorded.\n

@@ -7,6 +7,7 @@ import FeedbackView from './FeedbackView';
 import LibraryView from './LibraryView';
 import VersionsView from './VersionsView';
 import TrashView from './TrashView';
+import UsageView from './UsageView';
 import AdminSessionsView from './AdminSessionsView';
 import UploadSnackbar, { fromUploaded, type UploadItem } from './UploadSnackbar';
 import { api, documentUrl, HttpError, SIGN_IN_URL, type Chat, type ChatDocument, type Feedback, type Message, type SearchResult, type User } from '../api';
@@ -32,14 +33,14 @@ interface Props {
 
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('') || '?';
 
-type View = 'chat' | 'documents' | 'library' | 'versions' | 'feedback' | 'sessions' | 'trash';
+type View = 'chat' | 'documents' | 'library' | 'versions' | 'feedback' | 'usage' | 'kpi' | 'sessions' | 'trash';
 // laptop-backend's text for an answer stopped before it began (STOPPED_REPLY).
 const STOPPED = '(Stopped before an answer.)';
 type Shown = Pick<Message, 'role' | 'content' | 'web_searched' | 'web_sources' | 'follow_ups' | 'chart'> & Partial<Pick<Message, 'id' | 'feedback' | 'regenerations' | 'created_at' | 'earlier_versions'>>;
 
 // The open screen and chat live in the URL hash (#/chat/<id>, #/documents, #/library, #/versions,
-// #/feedback, #/sessions; empty = Home), so a reload, Back/Forward or a copied link keeps them.
-const VIEWS: View[] = ['documents', 'library', 'versions', 'feedback', 'sessions', 'trash'];
+// #/feedback, #/usage, #/kpi, #/sessions; empty = Home), so a reload, Back/Forward or a copied link keeps them.
+const VIEWS: View[] = ['documents', 'library', 'versions', 'feedback', 'usage', 'kpi', 'sessions', 'trash'];
 function readRoute(): { view: View; chatId: string | null } {
   const [, first, second] = location.hash.replace(/^#/, '').split('/');
   if (first === 'chat' && second) return { view: 'chat', chatId: decodeURIComponent(second) };
@@ -668,6 +669,16 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
           onClick={() => { setView('feedback'); setSidebarOpen(false); }}>
           📊 Feedback
         </button>
+        <button type="button" className={'side-action' + (view === 'usage' ? ' active' : '')} disabled={!user}
+          onClick={() => { setView('usage'); setSidebarOpen(false); }}>
+          📈 My usage
+        </button>
+        {user?.role === 'admin' && (
+          <button type="button" className={'side-action' + (view === 'kpi' ? ' active' : '')}
+            onClick={() => { setView('kpi'); setSidebarOpen(false); }}>
+            🎯 KPI
+          </button>
+        )}
         <button type="button" className={'side-action' + (view === 'trash' ? ' active' : '')} disabled={!user}
           onClick={() => { setView('trash'); setSidebarOpen(false); }}>
           🗑 Deleted
@@ -746,7 +757,7 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
           {sidebarHidden && (
             <button type="button" className="sidebar-show" onClick={toggleSidebar} aria-label="Show sidebar" title="Show sidebar">❯</button>
           )}
-          <span className="title">{view === 'documents' ? 'Documents' : view === 'library' ? 'All documents' : view === 'versions' ? 'Versions' : view === 'sessions' ? 'Signed-in users' : view === 'feedback' ? 'Feedback' : view === 'trash' ? 'Deleted' : chat ? chat.title : 'New chat'}</span>
+          <span className="title">{view === 'documents' ? 'Documents' : view === 'library' ? 'All documents' : view === 'versions' ? 'Versions' : view === 'sessions' ? 'Signed-in users' : view === 'feedback' ? 'Feedback' : view === 'usage' ? 'My usage' : view === 'kpi' ? 'KPI' : view === 'trash' ? 'Deleted' : chat ? chat.title : 'New chat'}</span>
           {view === 'chat' && chat && (
             <button type="button" className="icon-button" onClick={deleteChat} disabled={busy}
               aria-label="Delete this chat" title="Delete this chat">🗑</button>
@@ -775,6 +786,10 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
             onOpenChat={id => { const c = chats.find(x => x.id === id); if (c) openChat(c); }} />
         ) : view === 'sessions' && user.role === 'admin' ? (
           <AdminSessionsView onError={fail} />
+        ) : view === 'usage' ? (
+          <UsageView onError={fail} />
+        ) : view === 'kpi' && user.role === 'admin' ? (
+          <UsageView onError={fail} everyone />
         ) : view === 'trash' ? (
           <TrashView onError={fail}
             onChatRestored={async c => {
@@ -862,11 +877,11 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
                           </span>
                         )}
                         <button type="button" className="copy" onClick={() => copyMessage(shown, i)}
-                          title="Copy question" aria-label="Copy question">{copied === i ? '✓ Copied' : '⧉ Copy'}</button>
+                          title={copied === i ? 'Copied' : 'Copy question'} aria-label="Copy question">{copied === i ? '✓' : '⧉'}</button>
                         {lastQuestion && m.id && editing?.index !== i && (
                           <button type="button" className="copy" disabled={busy}
                             onClick={() => setEditing({ index: i, text: m.content })}
-                            title="Edit and ask again" aria-label="Edit question">Edit</button>
+                            title="Edit and ask again" aria-label="Edit question">✎</button>
                         )}
                       </div>
                     )}

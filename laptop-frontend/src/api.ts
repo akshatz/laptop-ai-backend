@@ -68,6 +68,23 @@ export interface Message {
 
 export type Feedback = 1 | -1 | null;
 
+export interface UsageReport {
+  days: number;
+  questions: number;
+  answers: number;
+  unanswered: number;
+  web_searches: number;
+  regenerated: number;
+  at_limit: number;
+  likes: number;
+  dislikes: number;
+  chats: number;
+  documents: number;
+  active_users: number;
+  by_day: { date: string; questions: number; users: number }[];
+  by_model: { model_id: string; answers: number }[];
+}
+
 export interface FeedbackItem {
   message_id: string;
   chat_id: string;
@@ -245,6 +262,8 @@ export const api = {
     stream(`/chats/${chatId}/messages/${messageId}/edit`, { content }, onToken, onStatus),
   suggestions: (chatId: string) => request<string[]>(`/chats/${chatId}/suggestions`, undefined, 'POST'),
   stop: (chatId: string) => request<void>(`/chats/${chatId}/stop`, undefined, 'POST'),
+  usage: (days: number) => request<UsageReport>(`/usage?days=${days}`),
+  kpi: (days: number) => request<UsageReport>(`/admin/kpi?days=${days}`),
   feedback: (days: number) => request<FeedbackDashboard>(`/feedback?days=${days}`),
   regenerate: (chatId: string, messageId: string, onToken: (text: string) => void,
     onStatus: (text: string) => void) =>
