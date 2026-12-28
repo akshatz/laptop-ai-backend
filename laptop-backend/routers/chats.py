@@ -709,7 +709,9 @@ async def _generate(chat: UserChatModel, question: str, history: list,
         web_searched = await web_search.needs_web_search(question, previous)
         if web_searched:
             on_status("Searching the web and reading pages…")
-        web_results = market + (await web_search.search(question, previous) if web_searched else [])
+        companies = [r["company"] for r in market if r.get("company")]
+        by_name = {"companies": companies} if companies else {}
+        web_results = market + (await web_search.search(question, previous, **by_name) if web_searched else [])
         web_searched = web_searched or bool(market)
     if found is not None:
         found.update(web_searched=web_searched, web_results=web_results)

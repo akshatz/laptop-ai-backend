@@ -251,15 +251,43 @@ async def _find(query: str, outlook: bool) -> list[dict]:
     return list(raw.values()) or sorted(every.values(), key=lambda r: -_mentions(r, query)[0])
 
 
-async def search(question: str, previous: str | None = None) -> list[dict]:
+_LEGAL_SUFFIX = re.compile(r"[\s,]+(limited|ltd|inc|incorporated|corporation|corp|company|plc)\.?$", re.IGNORECASE)
+
+
+def _is_company(result: dict, name: str, ticker: str) -> bool:
+    """Whether a page is about this listed company: it names it, or quotes its exchange ticker.
+    The bare ticker isn't enough ("BEL" also finds Bel Fuse and the Beldex coin)."""
+    text = " ".join(str(result.get(k) or "") for k in ("title", "content"))
+    short = _LEGAL_SUFFIX.sub("", name)
+    return bool(re.search(rf"\b{re.escape(short)}(?!\w)", text, re.IGNORECASE)
+                or re.search(rf"\b(NSE|BSE|NYSE|NASDAQ)\s*:\s*{re.escape(ticker)}\b|\b{re.escape(ticker)}\.(NS|BO)\b",
+                             text, re.IGNORECASE))
+
+
+async def _find_companies(companies: list[tuple[str, str]], outlook: bool) -> list[dict]:
+    """Each company searched by its name, keeping only pages about it."""
+    found = []
+    for name, ticker in companies[:MAX_COMPARED]:
+        what = "share price target forecast" if outlook else "share news"
+        raw = await _find(f"{_LEGAL_SUFFIX.sub('', name)} {what}", outlook)
+        found.append([r for r in raw if _is_company(r, name, ticker)])
+    turns = [r for group in zip_longest(*found) for r in group if r]
+    return list({r.get("url"): r for r in turns}.values())
+
+
+async def search(question: str, previous: str | None = None,
+                 companies: list[tuple[str, str]] | None = None) -> list[dict]:
     """Top results as {title, url, content, published}; empty on any error. The freshest news
     first (last day, then last month), then general web results, going on until enough results are
     about the subject (_about); if none are (a comparison of several things, a typo), the results
     of all of them that mention the most of its words. `published` is the
-    day a source came out (YYYY-MM-DD) or None."""
+    day a source came out (YYYY-MM-DD) or None. With `companies` ((name, ticker) pairs known from
+    market data), they are searched by name and pages about anything else are dropped."""
     outlook = is_outlook(question)
-    queries = compared_queries(question)
-    if queries:
+    queries = [] if companies else compared_queries(question)
+    if companies:
+        raw = await _find_companies(companies, outlook)
+    elif queries:
         # One after another: the engines refuse bursts.
         found = [await _find(query, outlook) for query in queries]
         turns = [r for group in zip_longest(*found) for r in group if r]
