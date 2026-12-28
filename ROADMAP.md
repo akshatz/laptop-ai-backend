@@ -6,7 +6,7 @@ What this stack still lacks as an AI/LLM engineering setup, in the order it make
 |---|---|---|---|---|
 | 1 | **Prompts and settings as code** | Open WebUI's tuned settings (answer and search prompts, retrieval settings, model params, Function switches) live in `devops/open-webui/settings.yaml`; `settings.py export/diff/apply` syncs them with the DB; eval runs record which settings version they tested | none | done 2026-10-03 |
 | 2 | **Tests in CI** | `pytest` covers laptop-backend endpoints and the Functions' logic (regenerate limit, history trim, query log, feedback review); GitHub Actions runs them on every push | none | done 2026-10-17 (198 tests incl. migrations, configs, settings.py, evals, opencode; found the 2 laptop-backend login bugs, 3 Function email cooldowns that failed after boot, and an unredacted `api_token` path in settings.py) |
-| 3 | **Model-graded evals** | Besides the regex checks, each eval answer gets a faithfulness score (every claim supported by its sources) and a retrieval score (the expected fact was in the chunks the model saw) | none locally (judge model to be chosen: local is slow, cloud sees only the public eval questions) | |
+| 3 | **Model-graded evals** | Besides the regex checks, each eval answer gets a faithfulness score (every claim supported by its sources) and a retrieval score (the expected fact was in the chunks the model saw) | none locally (judge model to be chosen: local is slow, cloud sees only the public eval questions) | done 2026-12-28 (#137: `evals/run_backend.py`, local judge, first full run; the judge is weak, so read its per-claim verdicts before trusting a score) |
 | 4 | **LLM tracing** | Each question's steps (query generation, search, fetch, embedding, rerank, answer) show up as one trace with timings and token counts in OpenObserve, which already accepts traces | small (O2 storage) | |
 | 5 | **Tools and function calling** | A stock and index price tool answers price questions from market data instead of web pages; evals measure how reliably the 3B model calls it | small | |
 | 6 | **MCP server** | One MCP server (for example the price tool or OpenObserve log search) usable from Open WebUI and Claude Code | small | |
@@ -33,7 +33,7 @@ Also built 2026-12-27, outside this table (#126): web sources stored with each a
 | 2 | **Restore deleted chats** (soft delete with `deleted_at` instead of an archive table, restore endpoints, Deleted view) | 2 h | 21–22 Nov | built 2026-12-27: deleted chats are back in the Deleted view with Restore and Delete for good (#126; browser check pending) |
 | 3 | **Follow-up suggestions** after each answer | 1–1.5 h | 21–22 Nov | built 2026-12-27, stored with the answer (#126; browser check pending) |
 | 4 | **Idle sign-out** after 3 h | 1 h | 21–22 Nov | done 2026-12-24 (#123, `IDLE_SIGNOUT_MINUTES`, default 180) |
-| 5 | **"My usage" for everyone, KPI page for admins** | 2–3 h | 28–29 Nov | |
+| 5 | **"My usage" for everyone, KPI page for admins** | 2–3 h | 28–29 Nov | built 2026-12-28 (#145, under Management in the sidebar; browser check pending) |
 | 6 | **Search across chats** (Postgres full-text) | 1.5–2 h | 28–29 Nov | built 2026-12-27 (#130; browser check pending) |
 | 7 | **Edit a question and ask again** (earlier answers kept) | 2 h | 5–6 Dec | built 2026-12-27: the latest question can be edited, the old question and answer stay under ‹ › (#132, #133; browser check pending) |
 | 8 | **Knowledge shared across chats** (collections picked per chat) | 3–4 h | 5–6 Dec | |
