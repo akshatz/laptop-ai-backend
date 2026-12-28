@@ -31,6 +31,20 @@ python3 evals/run.py --compare evals/runs/<A>.jsonl evals/runs/<B>.jsonl
 Calls aren't saved as chats. They use the same Ollama as everyone else, so run a full set when
 nobody is chatting.
 
+## laptop-backend, with model-graded scores
+
+`run_backend.py` runs the same cases through laptop-backend's answering code inside its container
+(no API key, no chats saved). It adds a **retrieval** score (were the expected facts in the sources
+the model saw), a **faithfulness** score (does the local judge, `gemma3:4b` or `--judge`, find each
+claim in those sources) and a date check for cases with `max_age_days`. Refusals are counted
+separately. The scores don't decide PASS/FAIL; each verdict is saved, so spot-check them.
+
+```bash
+docker compose -f devops/docker-compose.yml up -d --build --no-deps laptop-backend   # test the current code
+python3 evals/run_backend.py --label baseline
+python3 evals/run_backend.py --compare evals/runs/<A>.jsonl evals/runs/<B>.jsonl
+```
+
 ## Workflow
 
 1. Run a baseline.

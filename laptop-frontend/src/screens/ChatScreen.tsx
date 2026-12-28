@@ -91,6 +91,10 @@ const SUGGESTIONS = [
   { icon: '✉️', text: 'Help me write a polite leave application to my manager.' },
 ];
 
+// The market data signal ("BUY: …"), coloured in answers.
+const withSignals = (text: string) =>
+  text.split(/\b(BUY|HOLD|SELL)(?=:)/).map((part, i) => (i % 2 ? <b key={i} className={`signal ${part.toLowerCase()}`}>{part}</b> : part));
+
 // Same rule as laptop-backend's send_message: a new chat is named after its first question.
 const titleFrom = (text: string) => (text.length > 60 ? text.slice(0, 57).trimEnd() + '…' : text);
 
@@ -846,7 +850,7 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
                         </div>
                       </div>
                     ) : (
-                      <div className="bubble">{m.id && m.id === regenerating && (partial || shown.content === STOPPED) ? partial : shown.content}</div>
+                      <div className="bubble">{(t => (m.role === 'assistant' ? withSignals(t) : t))(m.id && m.id === regenerating && (partial || shown.content === STOPPED) ? partial : shown.content)}</div>
                     )}
                     {latest && m.chart && !(m.id === regenerating && partial) && <AnswerChartView chart={m.chart} />}
                     {m.id && m.id === regenerating && !partial && step && <div className="sources">{step}</div>}
