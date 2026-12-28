@@ -18,7 +18,7 @@ NAMES = {"bar": "Bars", "column": "Columns", "line": "Line", "pie": "Pie", "stac
 _ORDERED = re.compile(r"^((FY\s?)?(19|20)\d\d\b|(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b|"
                       r"(mon|tue|wed|thu|fri|sat|sun)[a-z]*day\b|(day|week|month|year|quarter|q)\s?\d)", re.IGNORECASE)
 _ASKED = [("stack", r"\bstacked\b"), ("pie", r"\bpie[\s-]*(chart|graph)\b"),
-          ("line", r"\bline[\s-]+(graph|chart|plot)\b|\btrend\b"),
+          ("line", r"\bline[\s-]+(graph|chart|plot)\b|\btrend\b|\bprice (history|movement|performance)\b"),
           ("column", r"\b(column|vertical bar)s?[\s-]*(graph|chart|plot)?\b"),
           ("bar", r"\bbar[\s-]+(graph|chart|plot)\b|\bbars\b")]
 
