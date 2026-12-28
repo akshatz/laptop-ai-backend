@@ -1,4 +1,5 @@
 import json
+from datetime import datetime, timezone
 
 import httpx
 import pytest
@@ -23,6 +24,18 @@ def test_symbols(question, expected):
 def test_company_name():
     assert market_data.company_name("What is the share price of Tata Motors?") == "Tata Motors"
     assert market_data.company_name("How is Infosys stock doing?") == "Infosys"
+
+
+@pytest.mark.parametrize("day, exchange, utc_hour, label", [
+    ("2026-12-28", "NSE", 6, "latest price"),    # 11:30 IST, trading
+    ("2026-12-28", "NSE", 11, "closing price"),  # 16:30 IST
+    ("2026-12-24", "NSE", 6, "closing price"),   # an earlier day
+    ("2026-12-28", "US", 18, "latest price"),
+    ("2026-12-28", "US", 22, "closing price"),
+])
+def test_price_label(day, exchange, utc_hour, label):
+    now = datetime(2026, 12, 28, utc_hour, tzinfo=timezone.utc)
+    assert market_data.price_label(day, exchange, now) == label
 
 
 async def test_off_without_a_key_and_for_other_questions(monkeypatch):

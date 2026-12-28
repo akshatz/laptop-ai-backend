@@ -10,6 +10,7 @@ import json
 import logging
 import os
 import re
+from datetime import datetime, time, timedelta, timezone
 
 import httpx
 
@@ -43,6 +44,15 @@ def _exchange(text: str) -> str:
     if re.search(r"\b(nasdaq listed|on nasdaq|nyse|us stock|us market)\b", text, re.IGNORECASE):
         return "US"
     return "BSE" if re.search(r"\bBSE\b", text) else "NSE"
+
+
+def price_label(day: str, exchange: str, now: datetime | None = None) -> str:
+    """"closing price" only once that day's trading is over: during it, a quote is just the latest
+    price. Closing times allow for delayed data; US time ignores summer time, so it errs by an hour
+    towards "latest price"."""
+    hours, closes = (-5, time(16, 15)) if exchange == "US" else (5.5, time(15, 45))
+    local = (now or datetime.now(timezone.utc)).astimezone(timezone(timedelta(hours=hours)))
+    return "latest price" if day == local.date().isoformat() and local.time() < closes else "closing price"
 
 
 def symbols(question: str) -> list[str]:
@@ -88,10 +98,11 @@ async def _source(client: httpx.AsyncClient, symbol: str, exchange: str, outlook
         log.warning("Market data for %s (%s) failed: %s", symbol, exchange, exc)
         return None
     name = quote.get("name") or quote["symbol"]
-    lines = [f"{name} ({quote['symbol']}) closing price on {quote['date']}: {quote['close']}."]
+    lines = [f"{name} ({quote['symbol']}) {price_label(quote['date'], exchange)} on {quote['date']}: {quote['close']}."]
     try:
         signal = await _call(client, "get_recommendation", symbol=symbol, exchange=exchange)
         lines.append(f"{signal['text']} {signal['note']}")
+        lines.append("The 50-day high and low cover the last 50 trading days; they are not from one date.")
         if outlook:
             history = await _call(client, "get_price_history", symbol=symbol, period="5y", exchange=exchange)
             years = {point["date"][:4]: point for point in history}  # each year's last close
