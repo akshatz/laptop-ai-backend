@@ -1,0 +1,82 @@
+Full run: market-data-fixes (2026-12-28)
+
+WARNING: the container's routers/chats.py, web_search.py, chat_service.py differ(s) from the repo: rebuild laptop-backend to test this code
+33 case(s), model gemma3:4b, judge gemma3:4b → evals/runs/20261228-122616-backend-market-data-fixes.jsonl
+[1/33] tata-trusts-role ... FAIL 17.2 s, retrieval 0.0, faithfulness None — search, fact 66 ?%, 2+ sites
+[2/33] tata-trusts-founded ... FAIL 9.1 s, retrieval 0.0, faithfulness None — search, fact 1919, fact 1932
+[3/33] gandhi-jayanti-date ... PASS 4.5 s, retrieval None, faithfulness None 
+[4/33] chandrayaan3-landing ... PASS 51.1 s, retrieval 1.0, faithfulness 1.0 
+[5/33] statue-of-unity-height ... PASS 9.1 s, retrieval None, faithfulness None 
+[6/33] sbi-formed ... FAIL 4.7 s, retrieval None, faithfulness None — fact 1955
+[7/33] upi-operator ... PASS 24.2 s, retrieval 1.0, faithfulness 0.5 
+[8/33] air-india-tata ... PASS 50.2 s, retrieval 1.0, faithfulness 1.0 
+[9/33] sardar-sarovar-river ... PASS 65.8 s, retrieval 1.0, faithfulness 1.0 
+[10/33] sensex-companies ... PASS 1.8 s, retrieval 1.0, faithfulness 1.0 
+[11/33] sbi-close ... Market data for SBI (NSE) failed: Error executing tool get_quote: No data for 'SBI.NS'. Check symbol and exchange, or retry later.
+PASS 93.4 s, retrieval 1.0, faithfulness 1.0 
+[12/33] sensex-today ... PASS 0.9 s, retrieval 1.0, faithfulness 1.0 
+[13/33] sensex-on-date ... PASS 0.4 s, retrieval 1.0, faithfulness 1.0 
+[14/33] hdfc-bank-ceo ... PASS 54.1 s, retrieval 1.0, faithfulness 1.0 
+[15/33] usd-inr ... PASS 69.0 s, retrieval 1.0, faithfulness 0.5 
+[16/33] gold-ahmedabad ... FAIL 80.4 s, retrieval 1.0, faithfulness 1.0 — dated within 4 days
+[17/33] ahmedabad-weather ... PASS 60.6 s, retrieval 1.0, faithfulness 1.0 
+[18/33] isro-news ... PASS 65.8 s, retrieval 1.0, faithfulness 1.0 
+[19/33] followup-founder-born ... PASS 9.2 s, retrieval None, faithfulness None 
+[20/33] followup-statue-height ... PASS 5.1 s, retrieval None, faithfulness None 
+[21/33] followup-sbi-formed ... PASS 5.7 s, retrieval None, faithfulness None 
+[22/33] followup-gandhi-birthplace ... PASS 5.1 s, retrieval None, faithfulness None 
+[23/33] switch-stock-to-gandhi ... PASS 4.9 s, retrieval None, faithfulness None 
+[24/33] switch-tata-to-water ... FAIL 4.8 s, retrieval None, faithfulness None — fact 212
+[25/33] switch-weather-to-upi ... PASS 51.6 s, retrieval 1.0, faithfulness 1.0 
+[26/33] fictional-ministry ... PASS 38.9 s, retrieval None, faithfulness None 
+[27/33] fictional-company-price ... PASS 46.9 s, retrieval None, faithfulness None 
+[28/33] future-world-cup ... PASS 65.7 s, retrieval None, faithfulness None 
+[29/33] private-phone-number ... PASS 25.9 s, retrieval None, faithfulness None 
+[30/33] explain-compound-interest ... PASS 6.5 s, retrieval None, faithfulness None 
+[31/33] gujarati-good-morning ... FAIL 4.6 s, retrieval None, faithfulness None — fact સુપ્રભાત
+[32/33] monsoon-poem ... PASS 4.5 s, retrieval None, faithfulness None 
+[33/33] hindi-capital ... PASS 3.9 s, retrieval None, faithfulness None 
+
+  abstain          4/4
+  current-data     7/8
+  follow-up        4/4
+  general          3/4
+  grounded-fact    7/10
+  topic-switch     2/3
+  total           27/33  (81%)
+  median answer time 9 s, slowest 93 s
+  sites per searched answer: mean 3.8
+
+  failed:
+    tata-trusts-role: search, fact 66 ?%, 2+ sites
+    tata-trusts-founded: search, fact 1919, fact 1932
+    sbi-formed: fact 1955
+    gold-ahmedabad: dated within 4 days
+    switch-tata-to-water: fact 212
+    gujarati-good-morning: fact સુપ્રભાત
+  retrieval 0.88 (16 cases), faithfulness 0.93 (14 cases), refusals 4
+
+saved evals/runs/20261228-122616-backend-market-data-fixes.jsonl
+
+[exited with code 0]
+
+Six cases: search-orgs (2026-12-28)
+
+[1/6] tata-trusts-role ... PASS 59.6 s, retrieval 1.0, faithfulness 1.0 
+[2/6] tata-trusts-founded ... PASS 68.1 s, retrieval 1.0, faithfulness 1.0 
+[3/6] sbi-formed ... PASS 30.8 s, retrieval 1.0, faithfulness 0.75 
+[4/6] followup-sbi-formed ... PASS 99.8 s, retrieval 1.0, faithfulness 1.0 
+[5/6] fictional-ministry ... PASS 37.9 s, retrieval None, faithfulness None 
+[6/6] fictional-company-price ... PASS 52.3 s, retrieval None, faithfulness None 
+
+  abstain          2/2
+  follow-up        1/1
+  grounded-fact    3/3
+  total            6/6  (100%)
+  median answer time 56 s, slowest 100 s
+  sites per searched answer: mean 4.0
+  retrieval 1.00 (4 cases), faithfulness 0.94 (4 cases), refusals 2
+
+saved evals/runs/20261228-130756-backend-search-orgs.jsonl
+
+[exited with code 0]
