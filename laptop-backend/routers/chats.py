@@ -702,6 +702,8 @@ async def _generate(chat: UserChatModel, question: str, history: list,
     web_searched/web_results as soon as they're known, so a stopped answer keeps its sources.
     Returns (answer, web_searched, web_results); 502 when Ollama can't be reached."""
     _cancel_suggestions()
+    # The internal id only, never a name or email: enough to filter traces by person.
+    tracing.current().set_attribute("user_id", str(chat.user_id))
     on_status("Checking your documents…")
     try:
         with tracing.span("documents") as step:

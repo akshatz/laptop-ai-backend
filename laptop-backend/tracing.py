@@ -1,7 +1,7 @@
 """One trace per answer in OpenObserve (Traces → service laptop-backend): a span for each step with
 its time, and token counts on the model call. Off unless OTEL_TRACES_ENDPOINT and
-OPENOBSERVE_BASIC_AUTH are set. Spans carry counts and model names only, never questions, answers,
-addresses or error messages."""
+OPENOBSERVE_BASIC_AUTH are set. Spans carry counts, model names and the internal user id only, never
+questions, answers, names, email addresses or error messages."""
 import functools
 import os
 from contextlib import contextmanager
@@ -28,6 +28,11 @@ def configure(env=os.environ) -> bool:
         endpoint=endpoint, headers={"Authorization": f"Basic {auth}"}, timeout=5)))
     trace.set_tracer_provider(provider)
     return True
+
+
+def current():
+    """The span the code is running in (a no-op one when tracing is off)."""
+    return trace.get_current_span()
 
 
 @contextmanager

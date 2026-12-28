@@ -66,5 +66,6 @@ Questions naming an organisation (`State Bank of India`, `Tata Sons`) are always
 
 Each answer is one trace in OpenObserve (**Traces**, service `laptop-backend`): `answer`, with spans for
 the documents lookup, market data, the web decision, the search query, each search, page reading and the
-model call (token counts, and when the first token arrived). No question or answer text is sent. It is on
+model call (token counts, and when the first token arrived). The `answer` span has the internal `user_id`
+(`users.id` in Postgres) to filter by person. No question or answer text, name or email is sent. It is on
 when `OPENOBSERVE_BASIC_AUTH` is set.
