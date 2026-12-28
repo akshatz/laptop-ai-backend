@@ -715,6 +715,14 @@ async def _generate(chat: UserChatModel, question: str, history: list,
         found.update(web_searched=web_searched, web_results=web_results)
     if web_results:
         context_parts.append("Web search results:\n" + web_search.as_context(web_results))
+    # A plain price question is answered with the figures themselves: the small model garbled them
+    # and then said it had found nothing.
+    if market and market_data.is_enough(question) and not retrieved_docs and not rejected \
+            and not answer_chart.wants_chart(question):
+        content = "\n\n".join(f"{r['content']} [{i}]" for i, r in enumerate(market, start=1))
+        if on_token:
+            on_token(content)
+        return content, web_searched, web_results
     strict = ANSWER_FROM_SOURCES_ONLY and web_searched
     if strict and not context_parts:
         return NO_SOURCES_REPLY, web_searched, []
@@ -734,11 +742,16 @@ async def _generate(chat: UserChatModel, question: str, history: list,
     if answer_chart.wants_chart(question):
         asked += answer_chart.CHART_HINT
     inputs = {"history": history, "input": asked, "context": context, "today": date.today().isoformat()}
+    # Forecast and news answers start with the real price, whatever the model makes of the pages,
+    # so a wrong estimate is easy to spot.
+    head = "".join(f"{r['content'].splitlines()[0]} [{i}]\n\n" for i, r in enumerate(market, start=1))
     try:
         if on_token is None:
             content = (await chain.ainvoke(inputs)).content
         else:
             content = ""
+            if head:
+                on_token(head)
             async for chunk in chain.astream(inputs):
                 if chunk.content:
                     content += chunk.content
@@ -749,7 +762,14 @@ async def _generate(chat: UserChatModel, question: str, history: list,
             detail=f"Failed to reach the model '{chat.model_id}': {exc}",
         )
 
-    return content, web_searched, web_results
+    return head + _without_stray_refusal(content), web_searched, web_results
+
+def _without_stray_refusal(content: str) -> str:
+    """Drops a closing "I couldn't find this…" line that the small model adds under a real answer."""
+    lines = content.rstrip().split("\n")
+    if len(lines) > 1 and _no_answer(lines[-1].strip()):
+        return "\n".join(lines[:-1]).rstrip()
+    return content
 
 # Streamed answers being generated, by chat (one uvicorn process). The task doesn't depend on the
 # request: closing or reloading the page leaves it running, only POST …/stop cancels it.

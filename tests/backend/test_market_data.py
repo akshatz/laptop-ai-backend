@@ -4,6 +4,7 @@ import httpx
 import pytest
 
 import market_data
+import routers.chats
 
 SOURCE = {"title": "Market data: Bharat Electronics Limited (BEL.NS)", "url": "https://finance.yahoo.com/quote/BEL.NS",
           "content": "BEL closing price on 2026-12-28: 409.6.", "published": "2026-12-28"}
@@ -78,7 +79,8 @@ async def test_a_price_question_is_answered_from_market_data_without_the_web(
     response = await client.post(f"/chats/{chat_id}/messages", json={"content": "BEL share price?"})
 
     assert web.decisions == [] and web.queries == []
-    assert "409.6" in chain.calls[0]["context"]
+    assert chain.calls == []  # the figures are the answer; the model isn't asked
+    assert response.json()["content"] == f"{SOURCE['content']} [1]"
     assert response.json()["web_sources"][0]["url"] == SOURCE["url"]
 
 
@@ -88,8 +90,11 @@ async def test_a_forecast_question_also_searches_the_web(client, signed_in, chai
 
     monkeypatch.setattr(market_data, "lookup", lookup)
     web.needed = True
+    chain.reply = f"A broker expects 700 [2].\n\n{routers.chats.NO_SOURCES_REPLY}"
     chat_id = (await client.post("/chats", json={})).json()["id"]
 
-    await client.post(f"/chats/{chat_id}/messages", json={"content": "BEL over next 5 years?"})
+    response = await client.post(f"/chats/{chat_id}/messages", json={"content": "BEL over next 5 years?"})
+
+    assert response.json()["content"] == f"{SOURCE['content']} [1]\n\nA broker expects 700 [2]."
 
     assert web.queries == ["BEL over next 5 years?"] and "409.6" in chain.calls[0]["context"]
