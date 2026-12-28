@@ -174,3 +174,4 @@ async def test_a_dated_question_gets_that_days_close(monkeypatch):
 def test_why_buy_is_about_the_previous_company(question):
     assert market_data.symbols(question) == []
     assert web_search.about_market(question, "BEL share price?")
+    assert market_data.is_enough(question)
