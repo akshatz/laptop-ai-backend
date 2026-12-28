@@ -427,3 +427,25 @@ async def test_a_reply_without_an_answer_is_not_part_of_the_history(client, chat
     chain.reply = "Fine"
     await client.post(f"/chats/{chat_id}/messages", json={"content": "Second"})
     assert chain.calls[-1]["history"] == []
+
+
+async def test_an_answer_stuck_repeating_is_tried_once_more(client, chat_id, vector_store, monkeypatch):
+    penalties = []
+
+    class Chain:
+        def __init__(self, penalty):
+            self.penalty = penalty
+
+        async def ainvoke(self, inputs):
+            if self.penalty is None:
+                raise RuntimeError("prediction aborted, token repeat limit reached")
+            return AIMessage(content="Second try")
+
+    def build(model, sources_only=False, repeat_penalty=None):
+        penalties.append(repeat_penalty)
+        return Chain(repeat_penalty)
+
+    monkeypatch.setattr(chat_service, "build_rag_chat_chain", build)
+    response = await client.post(f"/chats/{chat_id}/messages", json={"content": "hi"})
+    assert response.status_code == 201 and response.json()["content"] == "Second try"
+    assert penalties == [None, routers.chats.REPEAT_RETRY_PENALTY]

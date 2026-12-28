@@ -70,12 +70,13 @@ def list_cloud_models() -> list[str]:
         return []
     return [CLOUD_PREFIX + n.strip() for n in CLOUD_MODELS.split(",") if n.strip()]
 
-def build_rag_chat_chain(model: str, sources_only: bool = False):
+def build_rag_chat_chain(model: str, sources_only: bool = False, repeat_penalty: float | None = None):
     if is_cloud_model(model):
         llm = ChatOpenAI(base_url=OPENROUTER_BASE_URL, api_key=OPENROUTER_API_KEY,
                          model=model.removeprefix(CLOUD_PREFIX), temperature=CHAT_TEMPERATURE)
     else:
-        llm = ChatOllama(base_url=OLLAMA_BASE_URL, model=model, temperature=CHAT_TEMPERATURE)
+        llm = ChatOllama(base_url=OLLAMA_BASE_URL, model=model, temperature=CHAT_TEMPERATURE,
+                         repeat_penalty=repeat_penalty)
     return (SOURCES_ONLY_PROMPT if sources_only else RAG_PROMPT) | llm
 
 # Follow-up questions offered under the latest answer (POST /chats/{id}/suggestions), written by a

@@ -255,9 +255,48 @@ def names_in(question: str) -> list[str]:
     return symbols(question) or ([name] if name else [])
 
 
+# "US dollar to Indian rupee exchange rate": the model copied converter pages and left the rate out.
+_CURRENCIES = {"USD": r"usd|us dollars?|dollars?", "EUR": r"eur|euros?", "GBP": r"gbp|pounds?(?: sterling)?",
+               "AED": r"aed|dirhams?"}
+_RUPEE = r"(?:inr|(?:indian )?rupees?)"
+_FX = {code: re.compile(rf"\b(?:{words})\b ?(?:to|in|vs\.?|versus|against|/|-) ?(?:the )?{_RUPEE}\b", re.IGNORECASE)
+       for code, words in _CURRENCIES.items()}
+
+
+def currency(question: str) -> str | None:
+    """The currency whose rupee rate is asked for now, else None. A past day, a trend, a reason or a
+    forecast goes on to web search."""
+    if _DEFINITION.match(question) or _NEEDS_WEB.search(question) or web_search.is_outlook(question) \
+            or asked_date(question) or _HISTORY.search(question):
+        return None
+    return next((code for code, pattern in _FX.items() if pattern.search(question)), None)
+
+
+async def _exchange_rate(client: httpx.AsyncClient, code: str) -> dict | None:
+    symbol = f"{code}INR=X"
+    try:
+        # Currency symbols take no exchange suffix, as US ones don't.
+        quote = await _call(client, "get_quote", symbol=symbol, exchange="NYSE")
+    except Exception as exc:
+        log.warning("Market data for %s failed: %s", symbol, exc)
+        return None
+    return {"title": f"Market data: {code}/INR", "url": f"https://finance.yahoo.com/quote/{symbol}",
+            "content": f"Exchange rate on {quote['date']}: 1 {code} = ₹{quote['close']} (may be delayed).",
+            "published": quote["date"], "company": None}
+
+
+def _client() -> httpx.AsyncClient:
+    return httpx.AsyncClient(timeout=TIMEOUT, headers={
+        "Authorization": f"Bearer {API_KEY}", "Accept": "application/json, text/event-stream"})
+
+
 async def lookup(question: str, previous: str | None = None) -> list[dict]:
     """Sources for a price question, else []. A follow-up ("should I buy it?") uses the previous
     question's company."""
+    if API_KEY and (code := currency(question)):
+        async with _client() as client:
+            rate = await _exchange_rate(client, code)
+        return [rate] if rate else []
     if not API_KEY or _DEFINITION.match(question) \
             or not (_INTENT.search(question) or _HISTORY.search(question)):
         return []
@@ -270,8 +309,7 @@ async def lookup(question: str, previous: str | None = None) -> list[dict]:
     if not names and not company:
         return []
     try:
-        async with httpx.AsyncClient(timeout=TIMEOUT, headers={
-                "Authorization": f"Bearer {API_KEY}", "Accept": "application/json, text/event-stream"}) as client:
+        async with _client() as client:
             if not names:
                 matches = await _call(client, "search_stocks", query=company, exchange=exchange)
                 # A one-item list arrives as the item itself from some MCP versions.

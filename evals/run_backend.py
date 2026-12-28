@@ -224,7 +224,7 @@ def evaluate(args, worker: Worker, env: dict) -> None:
     out_path = run.RUNS / (started.strftime("%Y%m%d-%H%M%S") + "-backend" + (f"-{label}" if label else "") + ".jsonl")
     header = {"run": {"label": args.label, "started": started.isoformat(timespec="seconds"), "app": "laptop-backend",
                       "model": model, "judge": judge_model, "cases": len(cases), "stale_code": stale,
-                      "settings": {k: worker.hello[k] for k in ("decision_model", "sources_only")} | {"code": worker.hello["code"]}}}
+                      "settings": {k: worker.hello[k] for k in ("decision_model", "sources_only", "research_agent")} | {"code": worker.hello["code"]}}}
     print(f"{len(cases)} case(s), model {model}, judge {judge_model} → {os.path.relpath(out_path, run.REPO)}")
     results = []
     with out_path.open("w") as out:

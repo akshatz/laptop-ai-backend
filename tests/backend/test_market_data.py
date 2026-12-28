@@ -253,3 +253,25 @@ def test_asks_for_picks(monkeypatch, question, expected):
 def test_names_in(monkeypatch, question, names):
     monkeypatch.setattr(market_data, "API_KEY", "test-key")
     assert market_data.names_in(question) == names
+
+
+@pytest.mark.parametrize("question, code", [
+    ("What is the US dollar to Indian rupee exchange rate today?", "USD"),
+    ("USD/INR", "USD"),
+    ("euro in rupees", "EUR"),
+    ("Why did the dollar to rupee rate change?", None),
+    ("What was USD to INR on 1st October?", None),
+    ("What is the price of gold in rupees?", None),
+])
+def test_currency(question, code):
+    assert market_data.currency(question) == code
+
+
+async def test_an_exchange_rate_comes_from_market_data(monkeypatch):
+    def handler(request):
+        assert "USDINR=X" in request.content.decode()
+        return _reply({"symbol": "USDINR=X", "date": "2026-12-28", "close": 93.48})
+
+    _server(monkeypatch, handler)
+    (rate,) = await market_data.lookup("What is the US dollar to Indian rupee exchange rate today?")
+    assert rate["content"].startswith("Exchange rate on 2026-12-28: 1 USD = ₹93.48")

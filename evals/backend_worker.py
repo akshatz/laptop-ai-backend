@@ -19,12 +19,13 @@ from types import SimpleNamespace
 import httpx
 
 import chat_service
+import research
 import web_search
 from routers import chats
 
 # Replies are marked: the backend's own logging may share stdout.
 MARK = "@@EVAL "
-CODE = ["routers/chats.py", "web_search.py", "chat_service.py"]
+CODE = ["routers/chats.py", "web_search.py", "chat_service.py", "research.py"]
 
 
 def reply(data: dict) -> None:
@@ -33,7 +34,7 @@ def reply(data: dict) -> None:
 
 async def answer(request: dict) -> dict:
     web_search.WEB_SEARCH = DEFAULT_WEB_SEARCH if request["web_search"] else "off"
-    chat = SimpleNamespace(id=uuid.uuid4(), model_id=chat_service._with_tag(request["model"]))
+    chat = SimpleNamespace(id=uuid.uuid4(), user_id="eval", model_id=chat_service._with_tag(request["model"]))
     history = chats._history([SimpleNamespace(**m) for m in request["history"]])
     started, first = time.monotonic(), []
     content, searched, results = await chats._generate(
@@ -60,7 +61,7 @@ async def main() -> None:
             hashes[path] = hashlib.sha256(f.read()).hexdigest()
     reply({"code": hashes, "default_model": chat_service.DEFAULT_CHAT_MODEL,
            "decision_model": web_search.DECISION_MODEL,
-           "sources_only": chats.ANSWER_FROM_SOURCES_ONLY})
+           "sources_only": chats.ANSWER_FROM_SOURCES_ONLY, "research_agent": research.ENABLED})
     for line in sys.stdin:
         request = json.loads(line)
         operation = {"answer": answer, "judge": judge}[request["op"]]

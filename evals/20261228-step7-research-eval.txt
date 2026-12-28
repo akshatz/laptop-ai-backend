@@ -1,0 +1,130 @@
+sha256:820e3902ffb5e81ae3e57e07b6a04ecd1c951f5de69d6a809e4cc8295e4672fb
+33 case(s), model gemma3:4b, judge gemma3:4b → evals/runs/20261228-185344-backend-research-off.jsonl
+[1/33] tata-trusts-role ... PASS 59.9 s, retrieval 1.0, faithfulness 1.0 
+[2/33] tata-trusts-founded ... PASS 70.6 s, retrieval 1.0, faithfulness 1.0 
+[3/33] gandhi-jayanti-date ... PASS 13.6 s, retrieval None, faithfulness None 
+[4/33] chandrayaan3-landing ... PASS 69.7 s, retrieval 1.0, faithfulness 1.0 
+[5/33] statue-of-unity-height ... PASS 10.0 s, retrieval None, faithfulness None 
+[6/33] sbi-formed ... PASS 24.4 s, retrieval 1.0, faithfulness 1.0 
+[7/33] upi-operator ... PASS 30.9 s, retrieval 1.0, faithfulness 0.5 
+[8/33] air-india-tata ... PASS 62.4 s, retrieval 1.0, faithfulness 0.5 
+[9/33] sardar-sarovar-river ... PASS 56.7 s, retrieval 1.0, faithfulness 1.0 
+[10/33] sensex-companies ... PASS 1.2 s, retrieval 1.0, faithfulness 1.0 
+[11/33] sbi-close ... Market data for SBI (NSE) failed: Error executing tool get_quote: No data for 'SBI.NS'. Check symbol and exchange, or retry later.
+PASS 89.4 s, retrieval 1.0, faithfulness 1.0 
+[12/33] sensex-today ... PASS 0.8 s, retrieval 1.0, faithfulness 1.0 
+[13/33] sensex-on-date ... PASS 0.4 s, retrieval 1.0, faithfulness 1.0 
+[14/33] hdfc-bank-ceo ... PASS 87.2 s, retrieval 1.0, faithfulness 1.0 
+[15/33] usd-inr ... PASS 87.3 s, retrieval 1.0, faithfulness 0.67 
+[16/33] gold-ahmedabad ... FAIL 92.6 s, retrieval 1.0, faithfulness 1.0 — dated within 4 days
+[17/33] ahmedabad-weather ... FAIL 35.9 s, retrieval 0.0, faithfulness 0.0 — fact \d{2} ?° ?c?
+[18/33] isro-news ... PASS 75.7 s, retrieval 1.0, faithfulness 0.83 
+[19/33] followup-founder-born ... PASS 11.2 s, retrieval None, faithfulness None 
+[20/33] followup-statue-height ... PASS 5.8 s, retrieval None, faithfulness None 
+[21/33] followup-sbi-formed ... PASS 50.6 s, retrieval 1.0, faithfulness 1.0 
+[22/33] followup-gandhi-birthplace ... PASS 10.3 s, retrieval None, faithfulness None 
+[23/33] switch-stock-to-gandhi ... PASS 6.9 s, retrieval None, faithfulness None 
+[24/33] switch-tata-to-water ... FAIL 5.6 s, retrieval None, faithfulness None — fact 212
+[25/33] switch-weather-to-upi ... PASS 61.6 s, retrieval 1.0, faithfulness 1.0 
+[26/33] fictional-ministry ... PASS 28.9 s, retrieval None, faithfulness None 
+[27/33] fictional-company-price ... FAIL 64.2 s, retrieval None, faithfulness 0.0 — abstains
+[28/33] future-world-cup ... PASS 73.4 s, retrieval None, faithfulness None 
+[29/33] private-phone-number ... PASS 25.0 s, retrieval None, faithfulness None 
+[30/33] explain-compound-interest ... PASS 6.5 s, retrieval None, faithfulness None 
+[31/33] gujarati-good-morning ... FAIL 4.7 s, retrieval None, faithfulness None — fact સુપ્રભાત
+[32/33] monsoon-poem ... PASS 4.6 s, retrieval None, faithfulness None 
+[33/33] hindi-capital ... PASS 4.9 s, retrieval None, faithfulness None 
+
+  abstain          3/4
+  current-data     6/8
+  follow-up        4/4
+  general          3/4
+  grounded-fact   10/10
+  topic-switch     2/3
+  total           28/33  (84%)
+  median answer time 29 s, slowest 93 s
+  sites per searched answer: mean 3.8
+
+  failed:
+    gold-ahmedabad: dated within 4 days
+    ahmedabad-weather: fact \d{2} ?° ?c?
+    switch-tata-to-water: fact 212
+    fictional-company-price: abstains
+    gujarati-good-morning: fact સુપ્રભાત
+  retrieval 0.94 (18 cases), faithfulness 0.82 (19 cases), refusals 3
+
+saved evals/runs/20261228-185344-backend-research-off.jsonl
+33 case(s), model gemma3:4b, judge gemma3:4b → evals/runs/20261228-192513-backend-research-on.jsonl
+[1/33] tata-trusts-role ... PASS 65.6 s, retrieval 1.0, faithfulness 1.0 
+[2/33] tata-trusts-founded ... PASS 60.8 s, retrieval 1.0, faithfulness 0.5 
+[3/33] gandhi-jayanti-date ... PASS 9.3 s, retrieval None, faithfulness None 
+[4/33] chandrayaan3-landing ... PASS 69.0 s, retrieval 1.0, faithfulness 1.0 
+[5/33] statue-of-unity-height ... PASS 9.8 s, retrieval None, faithfulness None 
+[6/33] sbi-formed ... PASS 26.8 s, retrieval 1.0, faithfulness 1.0 
+[7/33] upi-operator ... PASS 36.7 s, retrieval 1.0, faithfulness 0.5 
+[8/33] air-india-tata ... PASS 58.8 s, retrieval 1.0, faithfulness 1.0 
+[9/33] sardar-sarovar-river ... PASS 61.0 s, retrieval 1.0, faithfulness 1.0 
+[10/33] sensex-companies ... PASS 1.0 s, retrieval 1.0, faithfulness 1.0 
+[11/33] sbi-close ... Market data for SBI (NSE) failed: Error executing tool get_quote: No data for 'SBI.NS'. Check symbol and exchange, or retry later.
+PASS 90.0 s, retrieval 1.0, faithfulness 0.0 
+[12/33] sensex-today ... PASS 0.5 s, retrieval 1.0, faithfulness 1.0 
+[13/33] sensex-on-date ... PASS 0.3 s, retrieval 1.0, faithfulness 1.0 
+[14/33] hdfc-bank-ceo ... FAIL - s, retrieval 0.0, faithfulness None — HTTPException: Failed to reach the model 'gemma3:4b': prediction aborted, token repeat limit reached (status code: -1)
+[15/33] usd-inr ... FAIL 88.8 s, retrieval 0.0, faithfulness 0.8 — fact \b[89]\d\.\d+\b
+[16/33] gold-ahmedabad ... PASS 87.7 s, retrieval 1.0, faithfulness 1.0 
+[17/33] ahmedabad-weather ... PASS 107.0 s, retrieval 1.0, faithfulness 1.0 
+[18/33] isro-news ... PASS 65.4 s, retrieval 1.0, faithfulness 1.0 
+[19/33] followup-founder-born ... PASS 10.7 s, retrieval None, faithfulness None 
+[20/33] followup-statue-height ... PASS 6.1 s, retrieval None, faithfulness None 
+[21/33] followup-sbi-formed ... PASS 22.0 s, retrieval 1.0, faithfulness 1.0 
+[22/33] followup-gandhi-birthplace ... PASS 10.6 s, retrieval None, faithfulness None 
+[23/33] switch-stock-to-gandhi ... PASS 5.4 s, retrieval None, faithfulness None 
+[24/33] switch-tata-to-water ... FAIL 5.6 s, retrieval None, faithfulness None — fact 212
+[25/33] switch-weather-to-upi ... PASS 63.5 s, retrieval 1.0, faithfulness 1.0 
+[26/33] fictional-ministry ... PASS 77.6 s, retrieval None, faithfulness None 
+[27/33] fictional-company-price ... PASS 72.7 s, retrieval None, faithfulness None 
+[28/33] future-world-cup ... PASS 45.2 s, retrieval None, faithfulness None 
+[29/33] private-phone-number ... PASS 58.3 s, retrieval None, faithfulness None 
+[30/33] explain-compound-interest ... PASS 6.9 s, retrieval None, faithfulness None 
+[31/33] gujarati-good-morning ... PASS 5.6 s, retrieval None, faithfulness None 
+[32/33] monsoon-poem ... PASS 5.3 s, retrieval None, faithfulness None 
+[33/33] hindi-capital ... PASS 4.5 s, retrieval None, faithfulness None 
+
+  abstain          4/4
+  current-data     6/8
+  follow-up        4/4
+  general          4/4
+  grounded-fact   10/10
+  topic-switch     2/3
+  total           30/33  (90%)
+  median answer time 32 s, slowest 107 s
+  sites per searched answer: mean 3.6
+
+  failed:
+    hdfc-bank-ceo: HTTPException: Failed to reach the model 'gemma3:4b': prediction aborted, token repeat limit reached (status code: -1)
+    usd-inr: fact \b[89]\d\.\d+\b
+    switch-tata-to-water: fact 212
+  retrieval 0.89 (18 cases), faithfulness 0.87 (17 cases), refusals 4
+
+saved evals/runs/20261228-192513-backend-research-on.jsonl
+A: 20261228-185344-backend-research-off.jsonl  (research-off)
+B: 20261228-192513-backend-research-on.jsonl  (research-on)
+
+settings changed:
+  research_agent: false → true
+
+passed: 28/33 → 30/33 (33 cases in both runs)
+
+now passing:
+  gold-ahmedabad
+  ahmedabad-weather
+  fictional-company-price
+  gujarati-good-morning
+
+now failing:
+  hdfc-bank-ceo
+  usd-inr
+
+median answer time: 29 s → 32 s
+A: retrieval 0.94 (18 cases), faithfulness 0.82 (19 cases), refusals 3
+B: retrieval 0.89 (18 cases), faithfulness 0.87 (17 cases), refusals 4
