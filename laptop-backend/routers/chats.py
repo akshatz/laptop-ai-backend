@@ -18,6 +18,7 @@ import chat_service
 import db
 import file_text
 import market_data
+import stock_csv
 import usage
 import web_search
 from db import get_db
@@ -394,6 +395,19 @@ async def upload_files(chat_id: uuid.UUID, background: BackgroundTasks, files: l
         items.append((item, name, upload.content_type or "application/octet-stream", data))
 
     return await _ingest(chat_id, user, items, db, background)
+
+@router.post("/stocks/recommendations")
+async def stock_recommendations(file: UploadFile = File(...), user: UserModel = Depends(current_user)):
+    """Your CSV of stocks back with a `recommendation` column (see stock_csv.py). Nothing is stored."""
+    data = await file.read(MAX_FILE_BYTES + 1)
+    if len(data) > MAX_FILE_BYTES:
+        raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail="Larger than 10 MB.")
+    try:
+        content = await stock_csv.add_recommendations(data)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+    return Response(content, media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": 'attachment; filename="recommendations.csv"'})
 
 @router.get("/documents", response_model=List[ChatDocumentResponse])
 async def list_documents(all: bool = False, user: UserModel = Depends(current_user), db: AsyncSession = Depends(get_db)):

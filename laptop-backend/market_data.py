@@ -180,7 +180,8 @@ async def lookup(question: str, previous: str | None = None) -> list[dict]:
         return []
     subject = question
     if not symbols(question) and not company_name(question) and previous \
-            and re.search(r"\b(it|its|they|their|them|that company)\b", question, re.IGNORECASE):
+            and re.search(r"\b(?i:it|its|they|their|them|that company)\b|\b(BUY|HOLD|SELL)\b|^(?i:why (buy|hold|sell))\b",
+                          question):
         subject = previous
     names, company, exchange = symbols(subject), company_name(subject), _exchange(subject)
     if not names and not company:
@@ -202,6 +203,9 @@ async def lookup(question: str, previous: str | None = None) -> list[dict]:
 
 
 def is_enough(question: str) -> bool:
-    """Whether market data answers the question without web pages: not for forecasts or news."""
+    """Whether market data answers the question without web pages: not for forecasts or news.
+    "Why BUY?" asks about this service's own signal, so a broker's view would not explain it."""
+    if re.match(r"\s*why (buy|hold|sell)\b", question, re.IGNORECASE):
+        return True
     return not web_search.is_outlook(question) and not _NEEDS_WEB.search(question) \
         and not re.search(r"\b(predict|prediction|target)\b", question, re.IGNORECASE)

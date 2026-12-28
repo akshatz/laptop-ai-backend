@@ -96,6 +96,17 @@ const SUGGESTIONS = [
 const withSignals = (text: string) =>
   text.split(/\b(BUY|HOLD|SELL)(?=:)/).map((part, i) => (i % 2 ? <b key={i} className={`signal ${part.toLowerCase()}`}>{part}</b> : part));
 
+// URLs and source numbers ("[2]") the model writes in an answer, as links; [n] is the n-th web source.
+const withLinks = (text: string, sources: { url: string }[] = []) =>
+  text.split(/(https?:\/\/[^\s()<>\[\]]*[^\s()<>\[\].,;:!?'"]|\[\d{1,2}\])/).map((part, i) => {
+    if (i % 2 === 0) return <Fragment key={i}>{withSignals(part)}</Fragment>;
+    const url = part.startsWith('[') ? sources[Number(part.slice(1, -1)) - 1]?.url : part;
+    if (!url || !/^https?:/i.test(url)) return part;
+    // Escaped for CodeQL (js/xss-through-dom); escapes already in the address are kept.
+    const href = encodeURI(url).replace(/%25([0-9a-f]{2})/gi, '%$1');
+    return <a key={i} href={href} target="_blank" rel="noreferrer" title={url}>{part}</a>;
+  });
+
 // Same rule as laptop-backend's send_message: a new chat is named after its first question.
 const titleFrom = (text: string) => (text.length > 60 ? text.slice(0, 57).trimEnd() + '…' : text);
 
@@ -657,42 +668,45 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
           🏠 Home
         </a>
         <button type="button" className="side-action" onClick={newChat} disabled={!user}>＋ New chat</button>
-        <button type="button" className={'side-action' + (view === 'documents' ? ' active' : '')} disabled={!user}
-          onClick={() => { setView('documents'); setSidebarOpen(false); }}>
-          📄 Documents
-        </button>
-        <button type="button" className={'side-action' + (view === 'library' ? ' active' : '')} disabled={!user}
-          onClick={() => { setView('library'); setSidebarOpen(false); }}>
-          🗂️ All documents
-        </button>
-        <button type="button" className={'side-action' + (view === 'feedback' ? ' active' : '')} disabled={!user}
-          onClick={() => { setView('feedback'); setSidebarOpen(false); }}>
-          📊 Feedback
-        </button>
-        <button type="button" className={'side-action' + (view === 'usage' ? ' active' : '')} disabled={!user}
-          onClick={() => { setView('usage'); setSidebarOpen(false); }}>
-          📈 My usage
-        </button>
-        {user?.role === 'admin' && (
-          <button type="button" className={'side-action' + (view === 'kpi' ? ' active' : '')}
-            onClick={() => { setView('kpi'); setSidebarOpen(false); }}>
-            🎯 KPI
+        <details className="side-group">
+          <summary className="side-heading">Management</summary>
+          <button type="button" className={'side-action' + (view === 'documents' ? ' active' : '')} disabled={!user}
+            onClick={() => { setView('documents'); setSidebarOpen(false); }}>
+            📄 Documents
           </button>
-        )}
-        <button type="button" className={'side-action' + (view === 'trash' ? ' active' : '')} disabled={!user}
-          onClick={() => { setView('trash'); setSidebarOpen(false); }}>
-          🗑 Deleted
-        </button>
-        <button type="button" className={'side-action' + (view === 'versions' ? ' active' : '')} disabled={!user}
-          onClick={() => { setView('versions'); setSidebarOpen(false); }}>
-          🕘 Versions
-        </button>
-        {user?.role === 'admin' && (
-          <button type="button" className={'side-action' + (view === 'sessions' ? ' active' : '')}
-            onClick={() => { setView('sessions'); setSidebarOpen(false); }}>
-            🛡️ Signed-in users
+          <button type="button" className={'side-action' + (view === 'library' ? ' active' : '')} disabled={!user}
+            onClick={() => { setView('library'); setSidebarOpen(false); }}>
+            🗂️ All documents
           </button>
-        )}
+          <button type="button" className={'side-action' + (view === 'feedback' ? ' active' : '')} disabled={!user}
+            onClick={() => { setView('feedback'); setSidebarOpen(false); }}>
+            📊 Feedback
+          </button>
+          <button type="button" className={'side-action' + (view === 'usage' ? ' active' : '')} disabled={!user}
+            onClick={() => { setView('usage'); setSidebarOpen(false); }}>
+            📈 My usage
+          </button>
+          {user?.role === 'admin' && (
+            <button type="button" className={'side-action' + (view === 'kpi' ? ' active' : '')}
+              onClick={() => { setView('kpi'); setSidebarOpen(false); }}>
+              🎯 KPI
+            </button>
+          )}
+          <button type="button" className={'side-action' + (view === 'trash' ? ' active' : '')} disabled={!user}
+            onClick={() => { setView('trash'); setSidebarOpen(false); }}>
+            🗑 Deleted
+          </button>
+          <button type="button" className={'side-action' + (view === 'versions' ? ' active' : '')} disabled={!user}
+            onClick={() => { setView('versions'); setSidebarOpen(false); }}>
+            🕘 Versions
+          </button>
+          {user?.role === 'admin' && (
+            <button type="button" className={'side-action' + (view === 'sessions' ? ' active' : '')}
+              onClick={() => { setView('sessions'); setSidebarOpen(false); }}>
+              🛡️ Signed-in users
+            </button>
+          )}
+        </details>
 
         <a className="side-action" href={OPEN_WEBUI_URL} target="_blank" rel="noopener noreferrer"
           title="Open WebUI, in a new tab">💬 Open WebUI ↗</a>
@@ -865,7 +879,7 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
                         </div>
                       </div>
                     ) : (
-                      <div className="bubble">{(t => (m.role === 'assistant' ? withSignals(t) : t))(m.id && m.id === regenerating && (partial || shown.content === STOPPED) ? partial : shown.content)}</div>
+                      <div className="bubble">{(t => (m.role === 'assistant' ? withLinks(t, shown.web_sources ?? m.web_sources) : t))(m.id && m.id === regenerating && (partial || shown.content === STOPPED) ? partial : shown.content)}</div>
                     )}
                     {latest && m.chart && !(m.id === regenerating && partial) && <AnswerChartView chart={m.chart} />}
                     {m.id && m.id === regenerating && !partial && step && <div className="sources">{step}</div>}

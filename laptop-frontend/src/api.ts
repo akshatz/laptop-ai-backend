@@ -242,6 +242,14 @@ export const api = {
     files.forEach(f => form.append('files', f));
     return request<IngestResult>(`/chats/${chatId}/files`, form);
   },
+  // The CSV comes back as a file, not JSON.
+  recommendStocks: async (file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    const res = await fetch(BASE + '/stocks/recommendations', { method: 'POST', body: form });
+    if (!res.ok) await failed(res);
+    return res.blob();
+  },
   adminSessions: () => request<SignedInSession[]>('/admin/sessions'),
   deleteDocument: (id: string) => request<void>(`/documents/${id}`, undefined, 'DELETE'),
   deleteChat: (chatId: string) => request<void>(`/chats/${chatId}`, undefined, 'DELETE'),

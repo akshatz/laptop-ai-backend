@@ -122,6 +122,9 @@ button { padding: 0.45rem 1rem; cursor: pointer; font: inherit; }
 .feedback .regen:disabled { opacity: 0.3; cursor: default; }
 .msg.regenerating .bubble { opacity: 0.45; animation: pulse 1.2s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: 0.25; } }
+.side-group { flex: none; margin-bottom: 0.4rem; }
+.side-group summary { cursor: pointer; margin: 0 0 0.4rem; }
+.side-group .side-action { display: block; width: 100%; box-sizing: border-box; }
 a.side-action { display: block; text-decoration: none; color: inherit; }
 .home .suggestions { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.6rem; margin-top: 1.25rem; width: 100%; max-width: 720px; text-align: left; }
 .suggestion { border: 1px solid var(--border); background: none; color: inherit; border-radius: 12px; padding: 0.7rem 0.85rem; font: inherit; font-size: 0.9rem; cursor: pointer; line-height: 1.35; }

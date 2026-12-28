@@ -56,9 +56,9 @@ _MARKET = re.compile(r"\b(share price|stock price|shares of|stocks|sensex|nifty|
                      r"good buy|invest in)\b", re.IGNORECASE)
 # Capitals that aren't a company's ticker.
 _NOT_TICKERS = {"AI", "AM", "API", "CPU", "CSS", "CV", "DIY", "EMI", "FAQ", "GPU", "GST", "HTML", "ID",
-                "LLM", "OK", "PC", "PDF", "PM", "RAM", "SQL", "TV", "USB"}
+                "LLM", "OK", "BUY", "HOLD", "SELL", "PC", "PDF", "PM", "RAM", "SQL", "TV", "USB"}
 _FOLLOW_UP = re.compile(r"^(is|are|was|does|do|did|will|would|should|can|has|have|what|how|why|when|who)\b"
-                        r".*\b(it|its|they|their|them|that company)\b", re.IGNORECASE)
+                        r".*\b(it|its|they|their|them|that company)\b|^why (buy|hold|sell)\b", re.IGNORECASE)
 
 
 def _about_market(text: str) -> bool:
