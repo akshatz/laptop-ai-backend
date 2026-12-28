@@ -203,6 +203,9 @@ async def lookup(question: str, previous: str | None = None) -> list[dict]:
 
 
 def is_enough(question: str) -> bool:
-    """Whether market data answers the question without web pages: not for forecasts or news."""
+    """Whether market data answers the question without web pages: not for forecasts or news.
+    "Why BUY?" asks about this service's own signal, so a broker's view would not explain it."""
+    if re.match(r"\s*why (buy|hold|sell)\b", question, re.IGNORECASE):
+        return True
     return not web_search.is_outlook(question) and not _NEEDS_WEB.search(question) \
         and not re.search(r"\b(predict|prediction|target)\b", question, re.IGNORECASE)
