@@ -704,6 +704,7 @@ async def _generate(chat: UserChatModel, question: str, history: list,
     _cancel_suggestions()
     # The internal id only, never a name or email: enough to filter traces by person.
     tracing.current().set_attribute("user_id", str(chat.user_id))
+    tracing.add_text("question", question)
     on_status("Checking your documents…")
     try:
         with tracing.span("documents") as step:

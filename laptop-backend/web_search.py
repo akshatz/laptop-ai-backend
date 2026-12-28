@@ -189,6 +189,7 @@ async def search_query(question: str, previous: str | None = None) -> str:
 
 @tracing.traced("search_engine")
 async def _searxng(params: dict) -> list[dict]:
+    tracing.add_text("search_query", str(params.get("q", "")))
     try:
         async with httpx.AsyncClient(timeout=15) as client:
             response = await client.get(SEARXNG_URL, params={**params, "format": "json"})

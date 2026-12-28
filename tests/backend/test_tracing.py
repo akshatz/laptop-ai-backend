@@ -17,3 +17,16 @@ async def test_a_traced_function_still_returns_and_raises():
     assert await step(1) == 1
     with pytest.raises(ValueError):
         await step(None)
+
+
+@pytest.mark.parametrize("env, expected", [({}, []), ({"TRACE_QUESTIONS": "true"}, [("question", "BEL?")])])
+def test_text_is_traced_only_when_asked(monkeypatch, env, expected):
+    sent = []
+
+    class Span:
+        def set_attribute(self, name, value):
+            sent.append((name, value))
+
+    monkeypatch.setattr(tracing.trace, "get_current_span", Span)
+    tracing.add_text("question", "BEL?", env)
+    assert sent == expected
