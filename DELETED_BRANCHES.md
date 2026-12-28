@@ -149,6 +149,7 @@ For a branch with two PRs, the last commit belongs to the later one.
 | `feat/edit-question` | `14d96d222b4012c235eebc90936f3828e1598e15` | #132 | 2026-12-27 | 2026-12-27 | Edit a question and ask again |
 | `fix/edit-not-regeneration` | `6d5090a88dab54b6105c38105923cf5140eab93b` | #133 | 2026-12-27 | 2026-12-27 | Editing is separate from the Regenerate limit; add a favicon |
 | `docs/plan-next-five-days` | `254fc1ff9220d70e1ee224a4cc1b8f59e479afdf` | #134 | 2026-12-27 | 2026-12-27 | PLAN: the next five days |
+| `feat/market-data-service` | `503b03d770477f9d7f2cb3d5dfe37302654cd16b` | #135 | 2026-12-28 | 2026-12-28 | Add market-data service and answer price questions from it |
 <!-- deleted-branches:end -->
 
 ## Updating this list
