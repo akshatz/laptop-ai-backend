@@ -163,6 +163,7 @@ For a branch with two PRs, the last commit belongs to the later one.
 | `feat/sidebar-management` | `c65f95829b07017fd9f4be5caa2f7579d7a2f184` | #146 | 2026-12-28 | 2026-12-28 | Group sidebar pages under a Management heading |
 | `fix/broad-stock-picks` | `fe155924fe8de45164dbd65d51850598bf337f63` | #147 | 2026-12-28 | 2026-12-28 | Don't pick stocks when none are named; update roadmap and plan status |
 | `fix/price-history-summary` | `790a475fbd185418b96e2ca3df27f020f4116faf` | #148 | 2026-12-28 | 2026-12-28 | Answer price history questions with a summary and graph |
+| `feat/llm-tracing` | `9a037e5086b2a2d98beeb886dc5bda5de10d8b11` | #149, #150 | 2026-12-28 | 2026-12-28 | Roadmap and plan: traces seen in OpenObserve |
 <!-- deleted-branches:end -->
 
 ## Updating this list
