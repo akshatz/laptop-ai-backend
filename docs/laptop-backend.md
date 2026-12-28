@@ -59,3 +59,5 @@ then restart `laptop-backend` (secrets are read at start). See also [cloud-model
 ## Market data
 
 A share or index price question naming a ticker (`BEL`), an index (`Sensex`, `Nifty`) or a company (`Infosys share price`) gets figures from the `market-data` service (`market_data.py`): latest close and a rule-based signal, plus five years of closes for questions about the years ahead. They appear as numbered sources. A question about a past day (`Sensex on 1st Oct`, `yesterday`) gets that day's close and change instead. A plain price question is answered with those figures directly, without the chat model. Forecast and news questions search the web as well, by the company's name, and drop pages about anything else. NSE is assumed unless the question says BSE, NYSE or US. If the service is down or `MARKET_DATA_API_KEY` is empty, the question is handled as before.
+
+Questions naming an organisation (`State Bank of India`, `Tata Sons`) are always searched, without asking the decision model (`web_search.about_organisation`); writing requests that mention one are not.
