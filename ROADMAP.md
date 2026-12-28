@@ -38,6 +38,6 @@ Also built 2026-12-27, outside this table (#126): web sources stored with each a
 | 7 | **Edit a question and ask again** (earlier answers kept) | 2 h | 5–6 Dec | built 2026-12-27: the latest question can be edited, the old question and answer stay under ‹ › (#132, #133; browser check pending) |
 | 8 | **Knowledge shared across chats** (collections picked per chat) | 3–4 h | 5–6 Dec | |
 | 9 | **Banners, per-user permissions, groups** | 3–4 h | 12–13 Dec | |
-| 10 | **Move existing Open WebUI data across** (chats, feedback) | 2–4 h | 12–13 Dec | |
+| 10 | **Move existing Open WebUI data across** (chats, feedback) | 2–4 h | 12–13 Dec | copied 2026-12-28 (`openwebui_import.py`: 20 chats, 4 ratings; run again at the switch; browser check pending) |
 
 Steps 1–4 are the core switch (family can move over after 22 Nov); 9–10 may slip past 15 Dec without blocking it. Not ported on purpose: Direct Connections and the Functions/filters system (they extend Open WebUI). Open WebUI keeps running alongside until the switch is done; removing it needs the rewiring listed in the project notes (Caddy :8444, the authentik `open-webui` app, `openwebui-audit-shipper`, `open-webui-fn-migrate`).
