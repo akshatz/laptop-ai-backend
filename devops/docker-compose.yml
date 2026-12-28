@@ -834,8 +834,8 @@ services:
       # One trace per answer in OpenObserve (laptop-backend/tracing.py); off without the credential.
       - OTEL_TRACES_ENDPOINT=http://openobserve:5080/api/default/v1/traces
       - OPENOBSERVE_BASIC_AUTH=${OPENOBSERVE_BASIC_AUTH:-}
-      # true puts each question and search query on its trace (debugging only; everyone's questions).
-      - TRACE_QUESTIONS=${TRACE_QUESTIONS:-false}
+      # Each question and search query on its trace (everyone's questions); false turns it off.
+      - TRACE_QUESTIONS=${TRACE_QUESTIONS:-true}
     volumes:
       - laptop-backend-logs:/var/log/laptop-backend
     depends_on:
