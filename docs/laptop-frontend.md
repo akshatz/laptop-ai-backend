@@ -22,7 +22,7 @@ Full-width, like other chat apps: a sidebar with **New chat**, **Add documents**
 
 **Model picker** (small dropdown before ➤ in the message box, the installed `CHAT_MODELS` from `/models`): for a new chat it picks the chat's model; in an open chat it shows the chat's model, and choosing another one switches the chat from the next question on (`model` in `POST /chats/{id}/messages`, refused with 400 unless installed); Regenerate then uses it too.
 
-**Open WebUI ↔ laptop-frontend**: laptop-frontend's sidebar has **💬 Open WebUI ↗** (`https://<host>:8444/`, or `http://localhost:8082/` when opened as localhost), and Open WebUI's sidebar has **Laptop Dev Chat** (`http://<host>:8012/`, added by `devops/open-webui/static/loader.js`). Both open in a new tab; the same authentik sign-in lets you straight in.
+**Open WebUI ↔ laptop-frontend**: laptop-frontend's sidebar has **💬 Open WebUI ↗** (`https://<host>:8444/`, on this laptop `https://localhost:8444/`), and Open WebUI's sidebar has **Laptop Dev Chat** (`http://<host>:8012/`, added by `devops/open-webui/static/loader.js`). Both open in a new tab; the same authentik sign-in lets you straight in.
 
 **Home** (sidebar link 🏠 Home, `href="/"`, so it also opens in a new tab; same as New chat): the start page greets you and shows six suggested questions (news, Sensex, weather, your documents, a recipe, a leave application; `SUGGESTIONS` in `ChatScreen.tsx`); one click asks it in a new chat.
 
