@@ -30,6 +30,25 @@ export default function DocumentsView({ chat, ensureChat, onError, onBack, setUp
   const [docs, setDocs] = useState<ChatDocument[] | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
+  const [rating, setRating] = useState(false);
+
+  // Downloads the CSV with a recommendation column; the file isn't stored.
+  async function recommend(file: File) {
+    setRating(true);
+    try {
+      const url = URL.createObjectURL(await api.recommendStocks(file));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = file.name.replace(/\.csv$/i, '') + '-recommendations.csv';
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      onError('Could not add recommendations: ', err);
+    } finally {
+      setRating(false);
+    }
+  }
+
   const reload = () => api.documents().then(setDocs).catch(err => onError('Could not load your documents: ', err));
   useEffect(() => { reload(); }, [reloadKey]);
 
@@ -121,6 +140,16 @@ export default function DocumentsView({ chat, ensureChat, onError, onBack, setUp
         <button type="button" className="primary" onClick={upload} disabled={busy}>{busy ? 'Uploading…' : 'Add to chat'}</button>
         {chat && <button type="button" onClick={onBack}>Back to chat</button>}
       </div>
+
+      <h2 className="docs-heading">Stock recommendations</h2>
+      <p className="muted">
+        Choose a CSV with a <code>symbol</code> or <code>company</code> column (optional <code>exchange</code>,
+        default NSE; up to 50 rows). You get it back with a BUY / HOLD / SELL <code>recommendation</code> column.
+        Rule-based on past prices only, not investment advice. Large files can take a few minutes.
+      </p>
+      <input type="file" accept=".csv" disabled={rating} aria-label="CSV of stocks"
+        onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) recommend(f); }} />
+      {rating && <p className="note">Looking up the stocks…</p>}
 
       <h2 className="docs-heading">My documents</h2>
       {docs === null ? <p className="muted">Loading…</p> : docs.length === 0 ? (

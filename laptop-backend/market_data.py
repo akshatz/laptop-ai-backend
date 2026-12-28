@@ -180,7 +180,8 @@ async def lookup(question: str, previous: str | None = None) -> list[dict]:
         return []
     subject = question
     if not symbols(question) and not company_name(question) and previous \
-            and re.search(r"\b(it|its|they|their|them|that company)\b", question, re.IGNORECASE):
+            and re.search(r"\b(?i:it|its|they|their|them|that company)\b|\b(BUY|HOLD|SELL)\b|^(?i:why (buy|hold|sell))\b",
+                          question):
         subject = previous
     names, company, exchange = symbols(subject), company_name(subject), _exchange(subject)
     if not names and not company:
