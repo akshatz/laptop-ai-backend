@@ -1,6 +1,6 @@
 import os
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import List, Literal, Optional
 from pydantic import BaseModel, EmailStr, Field, computed_field, field_validator
 
@@ -128,6 +128,31 @@ class FeedbackDashboard(BaseModel):
     dislikes: int
     by_model: List[FeedbackModelStats]
     recent: List[FeedbackItem]
+
+class UsageDay(BaseModel):
+    date: date
+    questions: int
+    users: int
+
+class UsageModel(BaseModel):
+    model_id: str
+    answers: int
+
+class UsageReport(BaseModel):
+    days: int
+    questions: int
+    answers: int
+    unanswered: int
+    web_searches: int
+    regenerated: int
+    at_limit: int
+    likes: int
+    dislikes: int
+    chats: int
+    documents: int
+    active_users: int
+    by_day: List[UsageDay]
+    by_model: List[UsageModel]
 
 class WebSource(BaseModel):
     title: str
