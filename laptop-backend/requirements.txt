@@ -25,6 +25,8 @@ langchain-ollama==0.3.10
 langchain-openai==0.3.35
 langchain-milvus==0.1.10
 langchain-text-splitters==0.3.11
+# The research flow (research.py), off unless RESEARCH_AGENT=true
+langgraph==0.6.11
 pymilvus==2.5.5
 numpy<2
 # One trace per answer, sent to OpenObserve (tracing.py)
