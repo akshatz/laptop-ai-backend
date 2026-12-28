@@ -154,6 +154,7 @@ For a branch with two PRs, the last commit belongs to the later one.
 | `feat/eval-laptop-backend` | `dd886ea5d90a4318195d56ba81a36dbe1e6ba2c2` | #137 | 2026-12-28 | 2026-12-28 | Feat/eval laptop backend |
 | `fix/forecast-company-search` | `2e4a6218a645eeeaeffe628a8b7df7d196e9230a` | #138 | 2026-12-28 | 2026-12-28 | laptop-backend: dated price questions and company search for forecasts |
 | `fix/search-organisations` | `e53701281882e24d364abd9e240a28ea5b9b2d78` | #139 | 2026-12-28 | 2026-12-28 | laptop-backend: always search questions that name an organisation |
+| `fix/eval-cases` | `13fca580ed879d7c7ade4791eb11a80ca87c0355` | #140 | 2026-12-28 | 2026-12-28 | evals: accept one site for Sensex cases and longer USD/INR decimals |
 <!-- deleted-branches:end -->
 
 ## Updating this list
