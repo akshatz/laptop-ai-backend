@@ -175,3 +175,16 @@ def test_why_buy_is_about_the_previous_company(question):
     assert market_data.symbols(question) == []
     assert web_search.about_market(question, "BEL share price?")
     assert market_data.is_enough(question)
+
+
+@pytest.mark.parametrize("question, expected", [
+    ("Which stocks are recommended for BUY / HOLD/ SELL? Add a column of recommendation in the csv file", True),
+    ("what shares should I sell today?", True),
+    ("Suggest some stocks to buy", True),
+    ("Which stocks does the report recommend to buy?", False),
+    ("Should I buy BEL or TCS?", False),
+    ("What is a stock split?", False),
+])
+def test_asks_for_picks(monkeypatch, question, expected):
+    monkeypatch.setattr(market_data, "API_KEY", "test-key")
+    assert market_data.asks_for_picks(question) is expected
