@@ -156,6 +156,7 @@ For a branch with two PRs, the last commit belongs to the later one.
 | `fix/search-organisations` | `e53701281882e24d364abd9e240a28ea5b9b2d78` | #139 | 2026-12-28 | 2026-12-28 | laptop-backend: always search questions that name an organisation |
 | `fix/eval-cases` | `13fca580ed879d7c7ade4791eb11a80ca87c0355` | #140 | 2026-12-28 | 2026-12-28 | evals: accept one site for Sensex cases and longer USD/INR decimals |
 | `docs/frontend-vite` | `c124fe22185a8203916f715e9ed67c11a8da99b4` | #141 | 2026-12-28 | 2026-12-28 | README: laptop-frontend is served by Vite, not nginx |
+| `feat/stock-recommendations` | `8371ac7da705a8f87940b5dc2dd0a1f42d4e6b6a` | #142 | 2026-12-28 | 2026-12-28 | CSV stock recommendations, and keep "Why BUY?" on the previous company |
 <!-- deleted-branches:end -->
 
 ## Updating this list
