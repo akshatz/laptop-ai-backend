@@ -9,7 +9,7 @@ The remaining Open WebUI replacement work from [ROADMAP.md](ROADMAP.md), at abou
 | Sun 27 Dec | "My usage" for everyone, KPI page for admins | 2–3 h | Moved to Mon 28; merged there (#145), browser check pending |
 | Mon 28 Dec | Set up model-graded evals (LLM step 3) and run them overnight; "My usage" and KPI page; knowledge shared across chats if there is time (likeliest to slip) | 5–7 h | Evals (#137) and "My usage"/KPI (#145) merged 28 Dec, browser check pending; shared knowledge not started |
 | Tue 29 Dec | Banners, per-user permissions, groups; read the eval results | 3–4 h | |
-| Wed 30 Dec | Move Open WebUI chats and feedback across (back up first) | 2–4 h | |
+| Wed 30 Dec | Move Open WebUI chats and feedback across (back up first) | 2–4 h | Done early, 28 Dec; run again at the switch |
 | Thu 31 Dec | Browser checks, bugs, family feedback | – | |
 | Fri 1 Jan | LLM tracing (step 4), if working that day | – | Built early, 28 Dec (#149); traces seen in OpenObserve |
 

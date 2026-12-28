@@ -72,3 +72,18 @@ model call (token counts, and when the first token arrived). The `answer` span h
 the `answer` span and the search words on the `search_engine` spans; it covers
 everyone and stays in OpenObserve after a chat is deleted. It is on
 when `OPENOBSERVE_BASIC_AUTH` is set.
+
+## Moving chats from Open WebUI
+
+`openwebui_import.py` copies Open WebUI's chats and ratings into laptop-backend's tables, matching
+users by email. Back up both databases, then, after rebuilding `laptop-backend`:
+
+```bash
+docker compose -f devops/docker-compose.yml exec laptop-backend python openwebui_import.py          # report only
+docker compose -f devops/docker-compose.yml exec laptop-backend python openwebui_import.py --apply
+```
+
+A chat keeps the branch Open WebUI shows; other answers and earlier wordings of the last question
+become earlier versions. Not copied: attached files, later turns on other branches, empty replies,
+and ratings of deleted chats. Running it again adds newer chats and leaves alone any chat used or
+deleted in laptop-frontend.

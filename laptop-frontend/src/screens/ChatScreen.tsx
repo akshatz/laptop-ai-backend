@@ -73,11 +73,9 @@ const POLL_PENDING_MS = 3000;
 // answer can take many minutes, and one lost in a restart never comes).
 const isAnswering = async (chatId: string) => !!(await api.chats()).find(c => c.id === chatId)?.answering;
 
-// Open WebUI, the stack's other chat app (same authentik account): through Caddy's HTTPS on the
-// LAN, or its own port on this laptop (Caddy's certificate is for the LAN host, not localhost).
-const OPEN_WEBUI_URL = ['localhost', '127.0.0.1'].includes(location.hostname)
-  ? `http://${location.hostname}:8082/`
-  : `https://${location.hostname}:8444/`;
+// Open WebUI, the stack's other chat app (same authentik account), through Caddy's HTTPS. Caddy
+// serves `localhost` and the LAN host, not 127.0.0.1.
+const OPEN_WEBUI_URL = `https://${location.hostname === '127.0.0.1' ? 'localhost' : location.hostname}:8444/`;
 
 // Ollama names without a tag mean :latest (laptop-backend's chat_service._with_tag).
 const withTag = (name: string) => (name.includes(':') ? name : name + ':latest');
