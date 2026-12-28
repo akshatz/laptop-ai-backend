@@ -1,0 +1,52 @@
+"""One trace per answer in OpenObserve (Traces → service laptop-backend): a span for each step with
+its time, and token counts on the model call. Off unless OTEL_TRACES_ENDPOINT and
+OPENOBSERVE_BASIC_AUTH are set. Spans carry counts and model names only, never questions, answers,
+addresses or error messages."""
+import functools
+import os
+from contextlib import contextmanager
+
+from opentelemetry import trace
+from opentelemetry.trace import Status, StatusCode
+
+_tracer = trace.get_tracer("laptop-backend")
+
+
+def configure(env=os.environ) -> bool:
+    """Starts exporting; False (spans then cost nothing) when it isn't set up."""
+    endpoint, auth = env.get("OTEL_TRACES_ENDPOINT"), env.get("OPENOBSERVE_BASIC_AUTH")
+    if not endpoint or not auth:
+        return False
+    from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
+    from opentelemetry.sdk.resources import Resource
+    from opentelemetry.sdk.trace import TracerProvider
+    from opentelemetry.sdk.trace.export import BatchSpanProcessor
+
+    provider = TracerProvider(resource=Resource.create({"service.name": "laptop-backend"}))
+    # Sent from a background thread: a stopped OpenObserve never delays or fails an answer.
+    provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter(
+        endpoint=endpoint, headers={"Authorization": f"Basic {auth}"}, timeout=5)))
+    trace.set_tracer_provider(provider)
+    return True
+
+
+@contextmanager
+def span(name: str, **attributes):
+    with _tracer.start_as_current_span(name, attributes=attributes, record_exception=False,
+                                       set_status_on_exception=False) as current:
+        try:
+            yield current
+        except Exception:
+            current.set_status(Status(StatusCode.ERROR))
+            raise
+
+
+def traced(name: str):
+    """The whole of an async function as a span."""
+    def wrap(function):
+        @functools.wraps(function)
+        async def inner(*args, **kwargs):
+            with span(name):
+                return await function(*args, **kwargs)
+        return inner
+    return wrap

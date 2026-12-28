@@ -831,6 +831,9 @@ services:
       # Share and index prices from the market-data service (market_data.py); off without the key.
       - MARKET_DATA_URL=http://market-data:8000/mcp
       - MARKET_DATA_API_KEY=${MARKET_DATA_API_KEY:-}
+      # One trace per answer in OpenObserve (laptop-backend/tracing.py); off without the credential.
+      - OTEL_TRACES_ENDPOINT=http://openobserve:5080/api/default/v1/traces
+      - OPENOBSERVE_BASIC_AUTH=${OPENOBSERVE_BASIC_AUTH:-}
     volumes:
       - laptop-backend-logs:/var/log/laptop-backend
     depends_on:

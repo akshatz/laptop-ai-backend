@@ -3,8 +3,11 @@ import os
 import time
 
 import logging_setup
+import tracing
 
 logging_setup.configure()  # LOG_LEVEL, LOG_FILE, … (before the routers, so their import-time logs count)
+
+tracing.configure()
 
 from fastapi import FastAPI, Request
 from fastapi.responses import ORJSONResponse

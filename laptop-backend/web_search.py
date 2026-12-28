@@ -16,6 +16,7 @@ from datetime import date
 from html.parser import HTMLParser
 
 import httpx
+import tracing
 
 from chat_service import DEFAULT_CHAT_MODEL, OLLAMA_BASE_URL
 
@@ -98,6 +99,7 @@ def about_organisation(question: str, previous: str | None = None) -> bool:
     return bool(previous and _FOLLOW_UP.search(question.strip()) and _about_organisation(previous))
 
 
+@tracing.traced("web_decision")
 async def needs_web_search(question: str, previous: str | None = None) -> bool:
     if WEB_SEARCH == "off":
         return False
@@ -164,6 +166,7 @@ def keywords(question: str, previous: str | None = None) -> str:
     return _for_search(" ".join(dict.fromkeys(words)), question, previous)
 
 
+@tracing.traced("search_query")
 async def search_query(question: str, previous: str | None = None) -> str:
     """Keyword query for the question (the raw sentence matched words like "your", 2026-10-20);
     keywords() when it fails or isn't a query."""
@@ -184,6 +187,7 @@ async def search_query(question: str, previous: str | None = None) -> str:
     return _for_search(query, question, previous) if _usable(query) else keywords(question, previous)
 
 
+@tracing.traced("search_engine")
 async def _searxng(params: dict) -> list[dict]:
     try:
         async with httpx.AsyncClient(timeout=15) as client:
@@ -408,6 +412,7 @@ async def _fetch_page(client: httpx.AsyncClient, url: str) -> tuple[str, str | N
         return "", None
 
 
+@tracing.traced("read_pages")
 async def with_pages(results: list[dict]) -> list[dict]:
     """The first FETCH_PAGES results with `content` replaced by their page text (when longer than
     the snippet) and `published` filled from the page when SearXNG had no date; a page that fails

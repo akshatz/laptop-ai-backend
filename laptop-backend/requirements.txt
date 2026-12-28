@@ -27,3 +27,6 @@ langchain-milvus==0.1.10
 langchain-text-splitters==0.3.11
 pymilvus==2.5.5
 numpy<2
+# One trace per answer, sent to OpenObserve (tracing.py)
+opentelemetry-sdk==1.46.2
+opentelemetry-exporter-otlp-proto-http==1.46.2
