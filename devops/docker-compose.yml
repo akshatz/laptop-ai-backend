@@ -862,6 +862,25 @@ services:
     networks:
       - ai-network
 
+  # 📈 Market data MCP server (stock and index prices; ROADMAP steps 5 and 6). Built from its own
+  # repository, checked out on the host; set MARKET_DATA_PATH if it is elsewhere. Services reach it at
+  # http://market-data:8000/mcp, this laptop at http://localhost:8013/mcp, both with the API key.
+  market-data:
+    build:
+      context: ${MARKET_DATA_PATH:-../../Documents/market-data-mcp}
+    container_name: laptop-market-data
+    restart: unless-stopped
+    mem_limit: 256m
+    cpus: 1.0
+    ports:
+      - "127.0.0.1:8013:8000"
+    environment:
+      - MCP_API_KEY=${MARKET_DATA_API_KEY:-}
+    # The server accepts any caller when the key is empty, so refuse to start without one.
+    command: ["sh", "-c", 'test -n "$$MCP_API_KEY" || { echo "Set MARKET_DATA_API_KEY in .env"; exit 1; }; exec python server.py --http']
+    networks:
+      - ai-network
+
 volumes:
   pg-data:
   opencode-data:
