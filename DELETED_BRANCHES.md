@@ -167,6 +167,7 @@ For a branch with two PRs, the last commit belongs to the later one.
 | `feat/trace-questions` | `540e16f29dcf83a57401f4d73eb99bb067d5e799` | #151 | 2026-12-28 | 2026-12-28 | laptop-backend: question, answer and search query text on traces |
 | `feat/price-tool-eval` | `450679d14f8edded40a4ea4d09f711a103fd4250` | #152 | 2026-12-28 | 2026-12-28 | Price tool calling eval (roadmap step 5) and fixes to the price rules |
 | `feat/move-openwebui-data` | `2de6b4c5c455b8544d7d23113e093148919e4b58` | #153 | 2026-12-28 | 2026-12-28 | Copy Open WebUI chats into laptop-backend; use port 8444 for Open WebUI links |
+| `feat/research-agent` | `7488147abcfd465ae1da4c0dabe517558c8f2a70` | #154 | 2026-12-28 | 2026-12-28 | Research flow in LangGraph (roadmap step 7), off by default; fix the eval runner |
 <!-- deleted-branches:end -->
 
 ## Updating this list
