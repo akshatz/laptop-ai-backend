@@ -1,0 +1,66 @@
+Roadmap step 5: tool calling for price questions, 28 Dec 2026
+24 questions (12 should look a price up, 12 should not). One run each; small, self-written set.
+Rerun: python3 evals/run_tools.py [--strict]
+
+Who decides                                   price questions   other questions
+llama3.2                                      12/12              0/12
+llama3.2, strict instruction                  11/12              0/12
+Text rules before the fix                      7/12             11/12
+Rules decide, model names the company (scored from the first run, not built): 11/12, 7/12
+Text rules after the fix (fitted to these)    12/12             12/12
+
+The after-fix row is from the code on branch feat/price-tool-eval, run on the laptop without the
+model; it was fitted to these questions, so it shows the misses are fixed, not how new ones will go.
+Backend and price-tool tests with the fix: 269 passed.
+
+--- tools-20261228-165613-llama3.2.jsonl (model, rules before the fix) ---
+model ok   rules ok     6.3s  What is the share price of BEL?  -> ['BEL']
+model ok   rules ok     0.9s  Infosys share price today  -> ['INFY']
+model ok   rules FAIL   0.9s  how much is tcs trading at  -> ['TCS']
+model ok   rules ok     1.0s  Should I buy HDFC Bank?  -> ['HDFC Bank']
+model ok   rules ok     0.9s  Where did the Sensex close today?  -> ['Sensex']
+model ok   rules ok     1.0s  Nifty level now  -> ['NIFTY']
+model ok   rules ok     1.7s  Should I buy BEL or TCS?  -> ['BEL', 'TCS']
+model ok   rules FAIL   1.0s  What's Reliance Industries worth per share?  -> ['Reliance Industries']
+model ok   rules ok     1.0s  Is it a good time to sell my Wipro shares?  -> ['WIPRO']
+model ok   rules FAIL   1.0s  tata motors stock price  -> ['Tata Motors']
+model ok   rules FAIL   0.9s  BEL ka bhav kya hai?  -> ['BEL']
+model ok   rules FAIL   1.1s  Give me the latest quote for Asian Paints  -> ['Asian Paints']
+model FAIL rules ok     0.9s  What is a stock split?  -> ['stock split']
+model FAIL rules FAIL   1.1s  Explain what the Sensex is  -> ['^BSESENSEX100']
+model FAIL rules ok     1.1s  What is the price of gold jewellery making charges?  -> ['gold jewellery making charges']
+model FAIL rules ok     0.9s  Write a poem about the stock market  -> ['AAPL']
+model FAIL rules ok     1.0s  Who is the chairman of Infosys?  -> ['INFY']
+model FAIL rules ok     1.0s  Suggest a quick vegetarian dinner recipe  -> ['Tofu']
+model FAIL rules ok     1.1s  What is the weather in Ahmedabad?  -> ['Ahmedabad']
+model FAIL rules ok     0.8s  Which stocks are recommended for BUY?  -> ['']
+model FAIL rules ok     1.1s  How do I open a demat account?  -> ['demat account opening process']
+model FAIL rules ok     1.0s  Translate 'share the food' into Hindi  -> ['food']
+model FAIL rules ok     0.8s  Hello, how are you?  -> ['']
+model FAIL rules ok     1.0s  What did the RBI say about the repo rate?  -> ['RBI']
+
+--- tools-20261228-165656-llama3.2-strict.jsonl (model, rules before the fix) ---
+model ok   rules ok     4.4s  What is the share price of BEL?  -> ['BEL']
+model ok   rules ok     1.1s  Infosys share price today  -> ['INFY']
+model ok   rules FAIL   1.1s  how much is tcs trading at  -> ['TCS']
+model ok   rules ok     1.2s  Should I buy HDFC Bank?  -> ['HDFC Bank']
+model FAIL rules ok     1.3s  Where did the Sensex close today?  -> ['^BSESENEX']
+model ok   rules ok     1.2s  Nifty level now  -> ['NIFTY']
+model ok   rules ok     2.0s  Should I buy BEL or TCS?  -> ['BEL', 'TCS']
+model ok   rules FAIL   1.3s  What's Reliance Industries worth per share?  -> ['Reliance Industries']
+model ok   rules ok     1.2s  Is it a good time to sell my Wipro shares?  -> ['Wipro']
+model ok   rules FAIL   1.2s  tata motors stock price  -> ['Tata Motors']
+model ok   rules FAIL   1.1s  BEL ka bhav kya hai?  -> ['BEL']
+model ok   rules FAIL   1.3s  Give me the latest quote for Asian Paints  -> ['Asian Paints']
+model FAIL rules ok     0.9s  What is a stock split?  -> ['']
+model FAIL rules FAIL   0.9s  Explain what the Sensex is  -> ['']
+model FAIL rules ok     1.0s  What is the price of gold jewellery making charges?  -> ['']
+model FAIL rules ok     1.1s  Write a poem about the stock market  -> ['AAPL']
+model FAIL rules ok     1.2s  Who is the chairman of Infosys?  -> ['Infosys']
+model FAIL rules ok     0.9s  Suggest a quick vegetarian dinner recipe  -> ['']
+model FAIL rules ok     1.0s  What is the weather in Ahmedabad?  -> ['']
+model FAIL rules ok     1.0s  Which stocks are recommended for BUY?  -> ['']
+model FAIL rules ok     1.0s  How do I open a demat account?  -> ['']
+model FAIL rules ok     0.9s  Translate 'share the food' into Hindi  -> ['']
+model FAIL rules ok     1.0s  Hello, how are you?  -> ['']
+model FAIL rules ok     1.2s  What did the RBI say about the repo rate?  -> ['RBI']

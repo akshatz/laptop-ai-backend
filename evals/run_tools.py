@@ -70,11 +70,6 @@ WORKER = r"""
 import json, sys, time, httpx
 import db, market_data
 job = json.loads(sys.argv[1])
-def rules(q):
-    if not market_data._INTENT.search(q) or market_data.asks_for_picks(q):
-        return []
-    name = market_data.company_name(q)
-    return market_data.symbols(q) or ([name] if name else [])
 for q in job["questions"]:
     started = time.time()
     r = httpx.post("http://ollama:11434/api/chat", timeout=600, json={
@@ -83,7 +78,7 @@ for q in job["questions"]:
             + [{"role": "user", "content": q}], "options": {"temperature": 0.1, "num_predict": 200}})
     r.raise_for_status()
     calls = r.json()["message"].get("tool_calls") or []
-    print("RESULT " + json.dumps({"question": q, "rules": rules(q), "seconds": round(time.time() - started, 1),
+    print("RESULT " + json.dumps({"question": q, "rules": market_data.names_in(q), "seconds": round(time.time() - started, 1),
           "model": [str(c["function"]["arguments"].get("company", "")) for c in calls]}), flush=True)
 """
 

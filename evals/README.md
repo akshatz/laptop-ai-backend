@@ -75,3 +75,5 @@ First run, 28 Dec 2026, llama3.2 (with or without `--strict`):
 |---|---|---|
 | llama3.2 | 12/12 (11/12 strict) | 0/12 |
 | text rules | 7/12 | 11/12 |
+
+The misses are since fixed; details in `tests/runs/20261228-step5-tool-eval.txt`.

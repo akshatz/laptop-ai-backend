@@ -25,8 +25,10 @@ MAX_SYMBOLS = 3
 
 _INTENT = re.compile(
     r"\b(share price|stock price|price of|quote|shares?|stock|buy|sell|hold|invest|outlook|forecast|"
-    r"predict(ion)?|target|perform(ance|ing)?|trading at|next (few |\d+ )?years?|sensex|nifty)\b",
+    r"predict(ion)?|target|perform(ance|ing)?|trading at|worth per share|ka bhaa?v|next (few |\d+ )?years?|sensex|nifty)\b",
     re.IGNORECASE)
+# "Explain what the Sensex is" wants an explanation, not its level.
+_DEFINITION = re.compile(r"\s*(explain|define)\b", re.IGNORECASE)
 _NEEDS_WEB = re.compile(r"\b(why|news|announce\w*|results?|order book|reason)\b", re.IGNORECASE)
 _INDEX = re.compile(r"\b(bank ?nifty|nifty(?: ?50)?|sensex|nasdaq|s&p ?500|dow)\b", re.IGNORECASE)
 _INDEX_SYMBOLS = {"banknifty": "BANKNIFTY", "nifty": "NIFTY", "nifty50": "NIFTY", "sensex": "SENSEX",
@@ -40,7 +42,16 @@ _NAMED = (re.compile(r"\b(?:share|stock) price of ([A-Z][\w&.-]*(?: [A-Z][\w&.-]
           re.compile(r"\b([A-Z][\w&.-]*(?: [A-Z][\w&.-]*){0,4})['’]s (?:historical |share |stock )*price"),
           re.compile(r"\b(?:price (?:trend|history|movement|performance|chart|graph)|historical (?:share |stock )?price)"
                      r" (?:of|for) ([A-Z][\w&.-]*(?: [A-Z][\w&.-]*){0,4})"))
-_QUESTION_WORDS = {"which", "suggest", "recommend", "best", "top", "some", "what", "how", "is", "are", "should", "can", "will", "show", "tell", "give", "the", "a",
+# Forms that say where the name is, so it needn't be capitalised ("tata motors stock price").
+_WORDS = r"([\w&.'’-]+(?: [\w&.'’-]+){0,3}?)"
+_PHRASED = tuple(re.compile(pattern, re.IGNORECASE) for pattern in (
+    rf"\bhow much is {_WORDS} trading at\b",
+    rf"\b{_WORDS} worth per share\b",
+    rf"\bquote (?:for|of) {_WORDS}(?: today| now)?[?.!]*$",
+    rf"\b{_WORDS} ka (?:share )?bhaa?v\b",
+    rf"^\s*{_WORDS} (?:stock|share) price\b"))
+_QUESTION_WORDS = {"what's", "what’s", "of", "me", "my", "it", "its", "this", "that", "live", "today", "gold",
+                   "silver", "sona", "sone", "chandi", "which", "suggest", "recommend", "best", "top", "some", "what", "how", "is", "are", "should", "can", "will", "show", "tell", "give", "the", "a",
                    "do", "does", "today's", "current", "latest", "buy", "sell"}
 
 
@@ -116,7 +127,7 @@ def symbols(question: str) -> list[str]:
 
 
 def company_name(question: str) -> str | None:
-    for pattern in _NAMED:
+    for pattern in _NAMED + _PHRASED:
         for match in pattern.finditer(question):
             words = match.group(1).split()
             while words and words[0].lower() in _QUESTION_WORDS:
@@ -236,10 +247,19 @@ async def _source(client: httpx.AsyncClient, symbol: str, exchange: str, outlook
             else (quote["name"], quote["symbol"].split(".")[0])}
 
 
+def names_in(question: str) -> list[str]:
+    """The tickers or company the rules would look up for a question on its own (evals/run_tools.py)."""
+    if _DEFINITION.match(question) or not _INTENT.search(question) or asks_for_picks(question):
+        return []
+    name = company_name(question)
+    return symbols(question) or ([name] if name else [])
+
+
 async def lookup(question: str, previous: str | None = None) -> list[dict]:
     """Sources for a price question, else []. A follow-up ("should I buy it?") uses the previous
     question's company."""
-    if not API_KEY or not (_INTENT.search(question) or _HISTORY.search(question)):
+    if not API_KEY or _DEFINITION.match(question) \
+            or not (_INTENT.search(question) or _HISTORY.search(question)):
         return []
     subject = question
     if not symbols(question) and not company_name(question) and previous \

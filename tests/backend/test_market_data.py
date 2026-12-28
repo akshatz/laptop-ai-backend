@@ -231,3 +231,25 @@ async def test_a_trend_question_gets_a_summary_not_every_row(monkeypatch):
 def test_asks_for_picks(monkeypatch, question, expected):
     monkeypatch.setattr(market_data, "API_KEY", "test-key")
     assert market_data.asks_for_picks(question) is expected
+
+
+@pytest.mark.parametrize("question, names", [
+    # The misses of the 28 Dec tool-calling eval.
+    ("how much is tcs trading at", ["tcs"]),
+    ("What's Reliance Industries worth per share?", ["Reliance Industries"]),
+    ("tata motors stock price", ["tata motors"]),
+    ("BEL ka bhav kya hai?", ["BEL"]),
+    ("Give me the latest quote for Asian Paints", ["Asian Paints"]),
+    ("Explain what the Sensex is", []),
+    # Not in the eval, so the new patterns aren't only fitted to it.
+    ("how much is wipro trading at today?", ["wipro"]),
+    ("hdfc bank share price", ["hdfc bank"]),
+    ("infosys ka bhav", ["infosys"]),
+    ("sone ka bhav kya hai?", []),
+    ("What is the share price?", []),
+    ("How much is a flight to Delhi?", []),
+    ("Define a quote for a wedding card", []),
+])
+def test_names_in(monkeypatch, question, names):
+    monkeypatch.setattr(market_data, "API_KEY", "test-key")
+    assert market_data.names_in(question) == names
