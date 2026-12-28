@@ -689,7 +689,13 @@ def _history(messages: list) -> list:
     return history
 
 @tracing.traced("answer")
-async def _generate(chat: UserChatModel, question: str, history: list,
+async def _generate(*args, **kwargs) -> tuple[str, bool, list[dict]]:
+    """_write_answer as one trace, with the answer on it."""
+    content, web_searched, web_results = await _write_answer(*args, **kwargs)
+    tracing.add_text("response", content, limit=4000)
+    return content, web_searched, web_results
+
+async def _write_answer(chat: UserChatModel, question: str, history: list,
                     rejected: tuple[str, str | None] | None = None,
                     on_token=None, found: dict | None = None,
                     on_status=lambda text: None) -> tuple[str, bool, list[dict]]:

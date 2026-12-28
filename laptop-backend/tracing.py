@@ -1,7 +1,8 @@
 """One trace per answer in OpenObserve (Traces → service laptop-backend): a span for each step with
 its time, and token counts on the model call. Off unless OTEL_TRACES_ENDPOINT and
 OPENOBSERVE_BASIC_AUTH are set. Spans carry counts, model names and the internal user id only, never
-answers, names, email addresses or error messages, and questions unless TRACE_QUESTIONS=false."""
+names, email addresses or error messages, and the text of questions and answers unless
+TRACE_TEXT=false."""
 import functools
 import os
 from contextlib import contextmanager
@@ -30,11 +31,11 @@ def configure(env=os.environ) -> bool:
     return True
 
 
-def add_text(name: str, text: str, env=os.environ) -> None:
-    """Puts a question or search query on the current span, unless TRACE_QUESTIONS=false: it can
+def add_text(name: str, text: str, env=os.environ, limit: int = 500) -> None:
+    """Puts a question, answer or search query on the current span, unless TRACE_TEXT=false: it can
     then be read by anyone with OpenObserve, and stays there when the chat is deleted."""
-    if env.get("TRACE_QUESTIONS", "true").strip().lower() not in ("false", "0", "no"):
-        trace.get_current_span().set_attribute(name, text[:500])
+    if env.get("TRACE_TEXT", "true").strip().lower() not in ("false", "0", "no"):
+        trace.get_current_span().set_attribute(name, text[:limit])
 
 
 def current():

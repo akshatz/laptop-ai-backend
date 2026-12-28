@@ -19,7 +19,7 @@ async def test_a_traced_function_still_returns_and_raises():
         await step(None)
 
 
-@pytest.mark.parametrize("env, expected", [({}, [("question", "BEL?")]), ({"TRACE_QUESTIONS": "false"}, [])])
+@pytest.mark.parametrize("env, expected", [({}, [("question", "BEL?")]), ({"TRACE_TEXT": "false"}, [])])
 def test_text_is_traced_unless_turned_off(monkeypatch, env, expected):
     sent = []
 
