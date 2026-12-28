@@ -151,6 +151,7 @@ For a branch with two PRs, the last commit belongs to the later one.
 | `docs/plan-next-five-days` | `254fc1ff9220d70e1ee224a4cc1b8f59e479afdf` | #134 | 2026-12-27 | 2026-12-27 | PLAN: the next five days |
 | `feat/market-data-service` | `503b03d770477f9d7f2cb3d5dfe37302654cd16b` | #135 | 2026-12-28 | 2026-12-28 | Add market-data service and answer price questions from it |
 | `feat/market-data-service` | `27b8396c4a8994b221111ccde6a400a3b1be3978` | #135, #136 | 2026-12-28 | 2026-12-28 | Label live quotes correctly and stop the answer copying the prompt |
+| `feat/eval-laptop-backend` | `dd886ea5d90a4318195d56ba81a36dbe1e6ba2c2` | #137 | 2026-12-28 | 2026-12-28 | Feat/eval laptop backend |
 <!-- deleted-branches:end -->
 
 ## Updating this list
