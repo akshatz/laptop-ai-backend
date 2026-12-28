@@ -22,6 +22,7 @@ flowchart TB
         backend["laptop-backend :8011<br/>FastAPI · auth, chats"]
         opencode["opencode<br/>(one container per person)"]
         attu["attu :3002<br/>Milvus web UI"]
+        marketData["market-data :8013<br/>stock and index prices (MCP)"]
     end
 
     subgraph ai["Models, search, documents"]
@@ -57,12 +58,14 @@ flowchart TB
     openbao -- OIDC --> authentik
     webui --> ollama & searxng & docling & milvus & postgres
     searxng --> internet
+    marketData --> internet
     opencode --> ollama & searxng
     attu --> milvus
     frontend -- "/api" --> backend
     backend -- OIDC --> authentik
     backend --> ollama & milvus & postgres
     backend -- AppRole --> openbao
+    backend -- MCP --> marketData
     authentik --> postgres
     milvus --> milvusDeps
     passbolt --> passboltDb
@@ -92,6 +95,7 @@ All services share the `ai-network` Docker bridge network, orchestrated via [dev
 | `passbolt` | Password manager, opt-in (`--profile passbolt`) | 8443 → 443 |
 | `laptop-backend` | FastAPI app: auth, chats, RAG document ingestion | 8011 → 8000 |
 | `laptop-frontend` | React (Vite + TypeScript) chat UI for laptop-backend, a separate app in [laptop-frontend/](laptop-frontend/): sign-in through authentik (same account as Open WebUI), chats, documents; nginx forwards `/api/*` to laptop-backend (see [docs/laptop-frontend.md](docs/laptop-frontend.md)) | 8012 → 80 |
+| `market-data` | Stock and index prices, history, news and a rule-based signal as an MCP server, built from the separate `market-data-mcp` repository; needs `MARKET_DATA_API_KEY`; `laptop-backend` asks it about share and index prices | 127.0.0.1:8013 → 8000 |
 | `openobserve` | O2 observability platform: logs and audit trails (see [Logs in OpenObserve](docs/observability.md#logs-in-openobserve)) | 5080 |
 | `openwebui-audit-shipper` | OpenTelemetry Collector shipping Open WebUI's audit log (who did what) and query log to O2 | (internal) |
 | `ollama-log-shipper` | OpenTelemetry Collector shipping Ollama's request log (read from its Docker log file) to O2 | (internal) |
@@ -106,6 +110,7 @@ All services share the `ai-network` Docker bridge network, orchestrated via [dev
 ## Prerequisites
 
 - Docker and Docker Compose
+- The `market-data-mcp` repository checked out at `~/Documents/market-data-mcp`, or `MARKET_DATA_PATH` in `.env` pointing at it
 - Ollama models already pulled somewhere on the host; point `OLLAMA_MODELS_PATH` in `.env` at that directory (mounted into the `ollama` container)
 
 ## Quick start
@@ -127,6 +132,7 @@ docker compose -f devops/docker-compose.yml up -d   # start everything else
 
 - Open WebUI: https://`OPEN_WEBUI_HOST`:8444 from any device on the LAN, this one included; sign-in goes through authentik. Trust Caddy's root CA once per device to get rid of the certificate warning: `docker cp laptop-open-webui-proxy:/data/caddy/pki/authorities/local/root.crt caddy-root.crt`, then import it into the OS/browser trust store. http://localhost:8082 and `http://<LAN-IP>:8082` reach Open WebUI directly too, but without HTTPS, so on the LAN everything (including the sign-in token) crosses the network unencrypted; point people at 8444.
 - authentik: https://`OPEN_WEBUI_HOST`:9443/if/admin/ (admin UI), `/if/user/` (a user's own password and authenticators)
+- Market data MCP server: http://localhost:8013/mcp, with the header `Authorization: Bearer <MARKET_DATA_API_KEY>`
 - OpenObserve: http://localhost:5080 (root login from `.env`)
 - Attu (Milvus): http://localhost:3002 on this laptop, or https://`OPEN_WEBUI_HOST`:3443 from the LAN (authentik sign-in as `akadmin`); connect to `milvus:19530` as `root` with `MILVUS_ROOT_PASSWORD`
 - Custom backend API: http://localhost:8011

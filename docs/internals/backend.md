@@ -14,3 +14,7 @@ Notes for working on this area, moved from CLAUDE.md.
 - `database/init_db.py` — defines the Alembic-tracked schema (`UserModel`, `UserChatModel`, `MessageModel`, duplicating `laptop-backend/models.py`). No longer run directly to create tables; `database/alembic/` migrations (applied by `laptop-backend/entrypoint.sh`) are now the source of schema changes. Still reads `INIT_DB_DATABASE_URL` directly, not via OpenBao — `alembic/env.py` uses the same env var.
 - `database/alembic/` — Alembic migrations against `init_db.py`'s models. Build context for `laptop-backend`'s image is the repo root so this directory can be copied into it.
 - `database/init-openwebui-db.sh` — Postgres init script (auto-run on first `postgres-db` start only) that creates the separate `open_webui` database.
+
+## Market data (2026-12-28)
+
+`market_data.py` picks the MCP tool itself (no model tool calling yet; ROADMAP step 5 still needs evals for that). It posts `tools/call` straight to the stateless server, so no MCP client dependency. Sources are merged into `web_results`, and `web_searched` is true when only market data was used.
