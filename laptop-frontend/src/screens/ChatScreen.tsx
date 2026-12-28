@@ -667,32 +667,35 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
           🏠 Home
         </a>
         <button type="button" className="side-action" onClick={newChat} disabled={!user}>＋ New chat</button>
-        <button type="button" className={'side-action' + (view === 'documents' ? ' active' : '')} disabled={!user}
-          onClick={() => { setView('documents'); setSidebarOpen(false); }}>
-          📄 Documents
-        </button>
-        <button type="button" className={'side-action' + (view === 'library' ? ' active' : '')} disabled={!user}
-          onClick={() => { setView('library'); setSidebarOpen(false); }}>
-          🗂️ All documents
-        </button>
-        <button type="button" className={'side-action' + (view === 'feedback' ? ' active' : '')} disabled={!user}
-          onClick={() => { setView('feedback'); setSidebarOpen(false); }}>
-          📊 Feedback
-        </button>
-        <button type="button" className={'side-action' + (view === 'trash' ? ' active' : '')} disabled={!user}
-          onClick={() => { setView('trash'); setSidebarOpen(false); }}>
-          🗑 Deleted
-        </button>
-        <button type="button" className={'side-action' + (view === 'versions' ? ' active' : '')} disabled={!user}
-          onClick={() => { setView('versions'); setSidebarOpen(false); }}>
-          🕘 Versions
-        </button>
-        {user?.role === 'admin' && (
-          <button type="button" className={'side-action' + (view === 'sessions' ? ' active' : '')}
-            onClick={() => { setView('sessions'); setSidebarOpen(false); }}>
-            🛡️ Signed-in users
+        <details className="side-group">
+          <summary className="side-heading">Management</summary>
+          <button type="button" className={'side-action' + (view === 'documents' ? ' active' : '')} disabled={!user}
+            onClick={() => { setView('documents'); setSidebarOpen(false); }}>
+            📄 Documents
           </button>
-        )}
+          <button type="button" className={'side-action' + (view === 'library' ? ' active' : '')} disabled={!user}
+            onClick={() => { setView('library'); setSidebarOpen(false); }}>
+            🗂️ All documents
+          </button>
+          <button type="button" className={'side-action' + (view === 'feedback' ? ' active' : '')} disabled={!user}
+            onClick={() => { setView('feedback'); setSidebarOpen(false); }}>
+            📊 Feedback
+          </button>
+          <button type="button" className={'side-action' + (view === 'trash' ? ' active' : '')} disabled={!user}
+            onClick={() => { setView('trash'); setSidebarOpen(false); }}>
+            🗑 Deleted
+          </button>
+          <button type="button" className={'side-action' + (view === 'versions' ? ' active' : '')} disabled={!user}
+            onClick={() => { setView('versions'); setSidebarOpen(false); }}>
+            🕘 Versions
+          </button>
+          {user?.role === 'admin' && (
+            <button type="button" className={'side-action' + (view === 'sessions' ? ' active' : '')}
+              onClick={() => { setView('sessions'); setSidebarOpen(false); }}>
+              🛡️ Signed-in users
+            </button>
+          )}
+        </details>
 
         <a className="side-action" href={OPEN_WEBUI_URL} target="_blank" rel="noopener noreferrer"
           title="Open WebUI, in a new tab">💬 Open WebUI ↗</a>
