@@ -1,4 +1,7 @@
 Roadmap step 3 (model-graded evals): first full run of evals/run_backend.py, 2026-12-28
+Date: 2026-12-28
+Started: 2026-12-28T11:12:07 IST
+Finished: 2026-12-28T11:37:43 IST
 Model and judge: gemma3:4b. Backend under test: built from feat/market-data-service (be8b894),
 so routers/chats.py and chat_service.py differ from this branch.
 
