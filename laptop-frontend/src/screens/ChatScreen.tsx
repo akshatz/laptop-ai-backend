@@ -95,6 +95,17 @@ const SUGGESTIONS = [
 const withSignals = (text: string) =>
   text.split(/\b(BUY|HOLD|SELL)(?=:)/).map((part, i) => (i % 2 ? <b key={i} className={`signal ${part.toLowerCase()}`}>{part}</b> : part));
 
+// URLs and source numbers ("[2]") the model writes in an answer, as links; [n] is the n-th web source.
+const withLinks = (text: string, sources: { url: string }[] = []) =>
+  text.split(/(https?:\/\/[^\s()<>\[\]]*[^\s()<>\[\].,;:!?'"]|\[\d{1,2}\])/).map((part, i) => {
+    if (i % 2 === 0) return <Fragment key={i}>{withSignals(part)}</Fragment>;
+    const url = part.startsWith('[') ? sources[Number(part.slice(1, -1)) - 1]?.url : part;
+    if (!url || !/^https?:/i.test(url)) return part;
+    // Escaped for CodeQL (js/xss-through-dom); escapes already in the address are kept.
+    const href = encodeURI(url).replace(/%25([0-9a-f]{2})/gi, '%$1');
+    return <a key={i} href={href} target="_blank" rel="noreferrer" title={url}>{part}</a>;
+  });
+
 // Same rule as laptop-backend's send_message: a new chat is named after its first question.
 const titleFrom = (text: string) => (text.length > 60 ? text.slice(0, 57).trimEnd() + '…' : text);
 
@@ -850,7 +861,7 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
                         </div>
                       </div>
                     ) : (
-                      <div className="bubble">{(t => (m.role === 'assistant' ? withSignals(t) : t))(m.id && m.id === regenerating && (partial || shown.content === STOPPED) ? partial : shown.content)}</div>
+                      <div className="bubble">{(t => (m.role === 'assistant' ? withLinks(t, shown.web_sources ?? m.web_sources) : t))(m.id && m.id === regenerating && (partial || shown.content === STOPPED) ? partial : shown.content)}</div>
                     )}
                     {latest && m.chart && !(m.id === regenerating && partial) && <AnswerChartView chart={m.chart} />}
                     {m.id && m.id === regenerating && !partial && step && <div className="sources">{step}</div>}
