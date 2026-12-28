@@ -158,6 +158,7 @@ For a branch with two PRs, the last commit belongs to the later one.
 | `docs/frontend-vite` | `c124fe22185a8203916f715e9ed67c11a8da99b4` | #141 | 2026-12-28 | 2026-12-28 | README: laptop-frontend is served by Vite, not nginx |
 | `feat/stock-recommendations` | `8371ac7da705a8f87940b5dc2dd0a1f42d4e6b6a` | #142 | 2026-12-28 | 2026-12-28 | CSV stock recommendations, and keep "Why BUY?" on the previous company |
 | `fix/why-buy-answer` | `6160c9db6b3e2d517b71a903e51d9f9a11d016ff` | #143 | 2026-12-28 | 2026-12-28 | Answer "Why BUY?" with the signal's own reasons |
+| `fix/clickable-references` | `815c1d3e6a7ffed0223ccfe68a3cde68e16522a8` | #144 | 2026-12-28 | 2026-12-28 | Make links and source numbers in answers clickable |
 <!-- deleted-branches:end -->
 
 ## Updating this list
