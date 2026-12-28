@@ -100,7 +100,10 @@ const withLinks = (text: string, sources: { url: string }[] = []) =>
   text.split(/(https?:\/\/[^\s()<>\[\]]*[^\s()<>\[\].,;:!?'"]|\[\d{1,2}\])/).map((part, i) => {
     if (i % 2 === 0) return <Fragment key={i}>{withSignals(part)}</Fragment>;
     const url = part.startsWith('[') ? sources[Number(part.slice(1, -1)) - 1]?.url : part;
-    return url ? <a key={i} href={url} target="_blank" rel="noreferrer" title={url}>{part}</a> : part;
+    if (!url || !/^https?:/i.test(url)) return part;
+    // Escaped for CodeQL (js/xss-through-dom); escapes already in the address are kept.
+    const href = encodeURI(url).replace(/%25([0-9a-f]{2})/gi, '%$1');
+    return <a key={i} href={href} target="_blank" rel="noreferrer" title={url}>{part}</a>;
   });
 
 // Same rule as laptop-backend's send_message: a new chat is named after its first question.
