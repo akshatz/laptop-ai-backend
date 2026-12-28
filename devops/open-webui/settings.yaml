@@ -358,11 +358,13 @@ functions:
   password_expiry:
     is_active: true
     is_global: false
-    valves: null
+    valves:
+      base_url: https://192.168.29.119:8444
   password_reset:
     is_active: true
     is_global: false
-    valves: null
+    valves:
+      base_url: https://192.168.29.119:8444
   photo_router:
     is_active: true
     is_global: false
@@ -383,7 +385,7 @@ functions:
     is_active: true
     is_global: false
     valves:
-      base_url: http://192.168.29.119:8082
+      base_url: https://192.168.29.119:8444
       token_max_age_seconds: 7200
   web_search_notice:
     is_active: true
