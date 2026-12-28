@@ -718,6 +718,11 @@ async def _generate(chat: UserChatModel, question: str, history: list,
     previous = next((m.content for m in reversed(history) if isinstance(m, HumanMessage)), None)
     # Price questions get figures from the market-data service first; they're listed with the web
     # results, so they're cited, shown as sources and held to the sources-only rules alike.
+    # Asked to pick stocks, the model made up SELL calls from day changes in news pages.
+    if market_data.asks_for_picks(question):
+        if on_token:
+            on_token(market_data.NO_PICKS_REPLY)
+        return market_data.NO_PICKS_REPLY, False, []
     market = await market_data.lookup(question, previous)
     if market and market_data.is_enough(question):
         web_searched, web_results = True, market

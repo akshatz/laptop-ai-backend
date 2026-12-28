@@ -218,3 +218,16 @@ async def test_a_trend_question_gets_a_summary_not_every_row(monkeypatch):
     chart = answer_chart.chart_data(source["content"] + " [1]")
     assert [p["base"] for p in chart["points"]] == [100.0, 90.0, 150.0, 120.0] and chart["prefix"] == "₹"
     assert chart_figures.views(chart, "BEL price history")["selected"] == "line"
+
+
+@pytest.mark.parametrize("question, expected", [
+    ("Which stocks are recommended for BUY / HOLD/ SELL? Add a column of recommendation in the csv file", True),
+    ("what shares should I sell today?", True),
+    ("Suggest some stocks to buy", True),
+    ("Which stocks does the report recommend to buy?", False),
+    ("Should I buy BEL or TCS?", False),
+    ("What is a stock split?", False),
+])
+def test_asks_for_picks(monkeypatch, question, expected):
+    monkeypatch.setattr(market_data, "API_KEY", "test-key")
+    assert market_data.asks_for_picks(question) is expected

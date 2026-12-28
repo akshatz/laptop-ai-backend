@@ -6,8 +6,8 @@ The remaining Open WebUI replacement work from [ROADMAP.md](ROADMAP.md), at abou
 |---|---|---|---|
 | Fri 25 Dec | Button to restore deleted chats; follow-up suggestions; check that Stop (■) works | 2–2.5 h | Merged 27 Dec (#126); browser checks (restore, Stop) pending |
 | Sat 26 Dec | Search across chats; edit a question and ask again | 3.5–4 h | Built 27 Dec: search (#130) and edit a question (#132) merged; browser checks pending |
-| Sun 27 Dec | "My usage" for everyone, KPI page for admins | 2–3 h | Not started; moved to Mon 28 |
-| Mon 28 Dec | Set up model-graded evals (LLM step 3) and run them overnight; "My usage" and KPI page; knowledge shared across chats if there is time (likeliest to slip) | 5–7 h | |
+| Sun 27 Dec | "My usage" for everyone, KPI page for admins | 2–3 h | Moved to Mon 28; merged there (#145), browser check pending |
+| Mon 28 Dec | Set up model-graded evals (LLM step 3) and run them overnight; "My usage" and KPI page; knowledge shared across chats if there is time (likeliest to slip) | 5–7 h | Evals (#137) and "My usage"/KPI (#145) merged 28 Dec, browser check pending; shared knowledge not started |
 | Tue 29 Dec | Banners, per-user permissions, groups; read the eval results | 3–4 h | |
 | Wed 30 Dec | Move Open WebUI chats and feedback across (back up first) | 2–4 h | |
 | Thu 31 Dec | Browser checks, bugs, family feedback | – | |

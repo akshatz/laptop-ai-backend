@@ -40,7 +40,7 @@ _NAMED = (re.compile(r"\b(?:share|stock) price of ([A-Z][\w&.-]*(?: [A-Z][\w&.-]
           re.compile(r"\b([A-Z][\w&.-]*(?: [A-Z][\w&.-]*){0,4})['’]s (?:historical |share |stock )*price"),
           re.compile(r"\b(?:price (?:trend|history|movement|performance|chart|graph)|historical (?:share |stock )?price)"
                      r" (?:of|for) ([A-Z][\w&.-]*(?: [A-Z][\w&.-]*){0,4})"))
-_QUESTION_WORDS = {"what", "how", "is", "are", "should", "can", "will", "show", "tell", "give", "the", "a",
+_QUESTION_WORDS = {"which", "suggest", "recommend", "best", "top", "some", "what", "how", "is", "are", "should", "can", "will", "show", "tell", "give", "the", "a",
                    "do", "does", "today's", "current", "latest", "buy", "sell"}
 
 
@@ -264,6 +264,21 @@ async def lookup(question: str, previous: str | None = None) -> list[dict]:
         log.warning("Market data lookup failed: %s", exc)
         return []
     return [source for source in found if source]
+
+
+# "Which stocks are recommended for BUY?", "what shares should I sell?": asks us to pick stocks.
+_PICKS = re.compile(r"\b(which|what|best|top|suggest|recommend)\b[^.?!]{0,30}\b(stocks?|shares)\b"
+                    r"[^.?!]{0,40}\b(buy|hold|sell|recommended|invest)\b", re.IGNORECASE)
+NO_PICKS_REPLY = ("I don't pick stocks: a list put together from news pages can be wrong, especially what to sell. "
+                  "Name up to 3 stocks (for example \"Should I buy BEL or TCS?\"), or upload a CSV under "
+                  "Management → Documents → Stock recommendations to get BUY / HOLD / SELL for each one. "
+                  "Those signals are rule-based on past prices, not investment advice.")
+
+
+def asks_for_picks(question: str) -> bool:
+    """Whether the question wants stocks chosen for it, with none named and no document referred to."""
+    return bool(API_KEY and _PICKS.search(question)) and not symbols(question) and not company_name(question) \
+        and not re.search(r"\b(document|report|pdf|attach\w*|article)\b|\b(in|from) (the|this|my) file\b", question, re.IGNORECASE)
 
 
 def is_enough(question: str) -> bool:
