@@ -5,8 +5,8 @@ the web (WEB) or not (NO); only WEB searches SearXNG (same instance Open WebUI u
 snippets (title, URL, text) become numbered sources in the answer's context; for the top
 WEB_SEARCH_FETCH_PAGES results the page itself is downloaded and its text used instead. Any failure (model
 or SearXNG down, timeout) means answering without the web rather than failing the chat.
-WEB_SEARCH=auto (default) decides per question (company and market questions always search,
-about_market), `always` skips the decision, `off` disables it."""
+WEB_SEARCH=auto (default) decides per question (market and organisation questions always search,
+about_market, about_organisation), `always` skips the decision, `off` disables it."""
 
 import asyncio
 import os
@@ -75,10 +75,33 @@ def about_market(question: str, previous: str | None = None) -> bool:
     return bool(previous and _FOLLOW_UP.search(question.strip()) and _about_market(previous))
 
 
+# A named organisation ("State Bank of India", "Tata Sons"): the small decision model answers NO to
+# these, and the chat model then says it doesn't know. The kind of body must be capitalised with a
+# name beside it, so "how does a bank work?" is still left to the model.
+_KIND = (r"(?:Bank|Trusts?|Sons|Group|Ltd|Limited|Corporation|Company|Industries|Institute|Foundation|"
+         r"Authority|Commission|Board|Ministry|Organi[sz]ation|University|Motors)")
+_ORGANISATION = re.compile(rf"\b[A-Z][\w&'-]*(?<!Dear) {_KIND}\b|\b{_KIND} of (?:the )?[A-Z]")
+# Writing that only mentions one needs no search.
+_WRITING = re.compile(r"\b(write|draft|compose|translate|rephrase|rewrite|poem|story|letter|email)\b", re.IGNORECASE)
+
+
+def _about_organisation(text: str) -> bool:
+    # A capitalised first word ("Which Bank…", "A Company…") is not a name.
+    text = re.sub(r"^\s*(?:Which|What|Who|Where|When|Why|How|The|A|An|Is|Are|Does|Do|Can|My|Our) ", "", text)
+    return bool(_ORGANISATION.search(text)) and not _WRITING.search(text)
+
+
+def about_organisation(question: str, previous: str | None = None) -> bool:
+    """A question about a named organisation, or a follow-up to one."""
+    if _about_organisation(question):
+        return True
+    return bool(previous and _FOLLOW_UP.search(question.strip()) and _about_organisation(previous))
+
+
 async def needs_web_search(question: str, previous: str | None = None) -> bool:
     if WEB_SEARCH == "off":
         return False
-    if WEB_SEARCH == "always" or about_market(question, previous):
+    if WEB_SEARCH == "always" or about_market(question, previous) or about_organisation(question, previous):
         return True
     try:
         async with httpx.AsyncClient(base_url=OLLAMA_BASE_URL, timeout=30) as client:

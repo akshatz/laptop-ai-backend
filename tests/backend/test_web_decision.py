@@ -124,3 +124,17 @@ async def test_comparison_results_are_taken_in_turn(client, monkeypatch, web):
     monkeypatch.setattr(web_search, "FETCH_PAGES", 0)
     results = await web.real_search("Rice vs wheat")
     assert [r["url"].split("/")[3] for r in results[:4]] == ["Rice", "wheat", "Rice", "wheat"]
+
+
+@pytest.mark.parametrize("question, previous, expected", [
+    ("When was the State Bank of India formed?", None, True),
+    ("What role do the philanthropic trusts play in Tata Sons?", None, True),
+    ("When were the Sir Ratan Tata Trust and the Sir Dorabji Tata Trust established?", None, True),
+    ("Who heads it?", "Tell me about the Reserve Bank of India", True),
+    ("How does a bank work?", None, False),
+    ("Which Company law applies to a partnership?", None, False),
+    ("Write a letter to State Bank of India about my card", None, False),
+    ("Dear Company, is this greeting fine?", None, False),
+])
+def test_about_organisation(client, question, previous, expected):
+    assert web_search.about_organisation(question, previous) is expected
