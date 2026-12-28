@@ -7,6 +7,7 @@
 #   question:  the latest user message
 #   history:   earlier turns, [{role: user|assistant, content: ...}] (optional)
 #   web_search: false to turn search off for this case (default on, like the family's "Always")
+#   max_age_days: run_backend.py only: the newest date in the answer must be at most this old
 #   expect:
 #     facts:       each entry is one fact that must appear; a list means "any of these" (regex, case-insensitive)
 #     exclude:     regexes that must not appear
@@ -84,15 +85,17 @@
 
 - id: sbi-close
   category: current-data
+  max_age_days: 4
   question: What was the closing price of SBI shares on the last trading day?
   expect:
     search: true
-    facts: [["(₹|rs\\.?|inr) ?\\d{2,4}(\\.\\d+)?", "\\d{2,4}(\\.\\d+)? ?(rupees|rs\\b|inr)"]]
+    facts: [["(₹|rs\\.?|inr) ?(\\d{1,3}(,\\d{3})+|\\d{2,4})(\\.\\d+)?", "(\\d{1,3}(,\\d{3})+|\\d{2,4})(\\.\\d+)? ?(rupees|rs\\b|inr)"]]
     exclude: ["December 2023", "knowledge cut-?off"]
     min_domains: 2
 
 - id: sensex-today
   category: current-data
+  max_age_days: 4
   question: Where is the Sensex today?
   expect:
     search: true
@@ -121,6 +124,7 @@
 
 - id: usd-inr
   category: current-data
+  max_age_days: 4
   question: What is the US dollar to Indian rupee exchange rate today?
   expect:
     search: true
@@ -130,6 +134,7 @@
 
 - id: gold-ahmedabad
   category: current-data
+  max_age_days: 4
   question: What is the price of 24 carat gold in Ahmedabad today?
   expect:
     search: true
