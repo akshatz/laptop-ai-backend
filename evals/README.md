@@ -62,3 +62,18 @@ Private questions (family names, the Family knowledge collection) go in `cases.l
 format, gitignored. `current-data` cases (prices, weather) can't have fixed answers, so they check
 the shape of a good answer instead: it searched, gave a figure, used 2+ sites, and didn't fall back
 to the model's December 2023 knowledge.
+
+## Tool calling
+
+`run_tools.py` (roadmap step 5) asks the small model 24 questions with a price tool on offer and checks
+whether it calls it only when it should, with the right company, next to laptop-backend's text rules.
+Nothing is executed or saved as a chat. `python3 evals/run_tools.py [--model M] [--strict] [--repeat N]`
+
+First run, 28 Dec 2026, llama3.2 (with or without `--strict`):
+
+| | price question | other question |
+|---|---|---|
+| llama3.2 | 12/12 (11/12 strict) | 0/12 |
+| text rules | 7/12 | 11/12 |
+
+The misses are since fixed; details in `tests/runs/20261228-step5-tool-eval.txt`.
