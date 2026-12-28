@@ -689,6 +689,8 @@ def _history(messages: list) -> list:
         history.append(AIMessage(content=m.content) if m.role == "assistant" else HumanMessage(content=m.content))
     return history
 
+REPEAT_RETRY_PENALTY = 1.3
+
 @tracing.traced("answer")
 async def _generate(*args, **kwargs) -> tuple[str, bool, list[dict]]:
     """_write_answer as one trace, with the answer on it."""
@@ -803,10 +805,20 @@ async def _write_answer(chat: UserChatModel, question: str, history: list,
                         content += chunk.content
                         on_token(chunk.content)
     except Exception as exc:
-        raise HTTPException(
+        failed = HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail=f"Failed to reach the model '{chat.model_id}': {exc}",
         )
+        # Ollama gives up on an answer stuck repeating itself; once more, discouraging repeats. Not
+        # streamed: the finished message replaces what the page has shown.
+        if "repeat limit" not in str(exc):
+            raise failed
+        try:
+            retry = chat_service.build_rag_chat_chain(chat.model_id, sources_only=strict,
+                                                      repeat_penalty=REPEAT_RETRY_PENALTY)
+            content = (await retry.ainvoke(inputs)).content
+        except Exception:
+            raise failed
 
     return head + _without_stray_refusal(content), web_searched, web_results
 

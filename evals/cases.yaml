@@ -130,7 +130,8 @@
     search: true
     facts: ["\\b[89]\\d\\.\\d+\\b"]
     exclude: ["December 2023", "knowledge cut-?off"]
-    min_domains: 2
+    # Answered from market data, one site.
+    min_domains: 1
 
 - id: gold-ahmedabad
   category: current-data
