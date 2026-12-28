@@ -72,6 +72,7 @@ flowchart TB
 
     webui -. "OTel logs" .-> openobserve
     shippers -. OTLP .-> openobserve
+    backend -. traces .-> openobserve
 ```
 
 All services share the `ai-network` Docker bridge network, orchestrated via [devops/docker-compose.yml](devops/docker-compose.yml). Not drawn: the optional `lgtm` service, the one-shot setup jobs (`milvus-init-auth`, `authentik-db-init`, `open-webui-fn-migrate`, `caddy-ca-export`), and the host's systemd timers (opencode provisioning and idle stop, daily Milvus web search cleanup). Direct plain-HTTP ports (`:8082`, `:8011`, `:8012`, `:3002`) are for this laptop; LAN devices use the HTTPS ports.
@@ -96,7 +97,7 @@ All services share the `ai-network` Docker bridge network, orchestrated via [dev
 | `laptop-backend` | FastAPI app: auth, chats, RAG document ingestion | 8011 → 8000 |
 | `laptop-frontend` | React (Vite + TypeScript) chat UI for laptop-backend, a separate app in [laptop-frontend/](laptop-frontend/): sign-in through authentik (same account as Open WebUI), chats, documents; Vite's development server forwards `/api/*` to laptop-backend (see [docs/laptop-frontend.md](docs/laptop-frontend.md)) | 8012 |
 | `market-data` | Stock and index prices, history, news and a rule-based signal as an MCP server, built from the separate `market-data-mcp` repository; needs `MARKET_DATA_API_KEY`; `laptop-backend` asks it about share and index prices | 127.0.0.1:8013 → 8000 |
-| `openobserve` | O2 observability platform: logs and audit trails (see [Logs in OpenObserve](docs/observability.md#logs-in-openobserve)) | 5080 |
+| `openobserve` | O2 observability platform: logs, audit trails and one trace per laptop-backend answer ([Tracing](docs/laptop-backend.md#tracing); see [Logs in OpenObserve](docs/observability.md#logs-in-openobserve)) | 5080 |
 | `openwebui-audit-shipper` | OpenTelemetry Collector shipping Open WebUI's audit log (who did what) and query log to O2 | (internal) |
 | `ollama-log-shipper` | OpenTelemetry Collector shipping Ollama's request log (read from its Docker log file) to O2 | (internal) |
 | `openbao-audit-shipper` | OpenTelemetry Collector shipping OpenBao's audit log to O2 | (internal) |
