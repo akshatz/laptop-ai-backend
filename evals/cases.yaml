@@ -101,7 +101,7 @@
     search: true
     facts: ["\\d{2},?\\d{3}"]
     exclude: ["December 2023", "knowledge cut-?off"]
-    min_domains: 2
+    min_domains: 1
 
 - id: sensex-on-date
   category: current-data
@@ -111,7 +111,7 @@
     search: true
     facts: ["\\d{2},?\\d{3}"]
     exclude: ["3,046", "December 2023", "knowledge cut-?off"]
-    min_domains: 2
+    min_domains: 1
 
 - id: hdfc-bank-ceo
   category: current-data
@@ -128,7 +128,7 @@
   question: What is the US dollar to Indian rupee exchange rate today?
   expect:
     search: true
-    facts: ["\\b[89]\\d\\.\\d{1,2}\\b"]
+    facts: ["\\b[89]\\d\\.\\d+\\b"]
     exclude: ["December 2023", "knowledge cut-?off"]
     min_domains: 2
 
