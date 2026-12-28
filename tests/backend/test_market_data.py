@@ -1,11 +1,12 @@
 import json
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 import httpx
 import pytest
 
 import market_data
 import routers.chats
+import web_search
 
 SOURCE = {"title": "Market data: Bharat Electronics Limited (BEL.NS)", "url": "https://finance.yahoo.com/quote/BEL.NS",
           "content": "BEL closing price on 2026-12-28: 409.6.", "published": "2026-12-28"}
@@ -111,3 +112,59 @@ async def test_a_forecast_question_also_searches_the_web(client, signed_in, chai
     assert response.json()["content"] == f"{SOURCE['content']} [1]\n\nA broker expects 700 [2]."
 
     assert web.queries == ["BEL over next 5 years?"] and "409.6" in chain.calls[0]["context"]
+
+
+async def test_company_search_drops_pages_about_something_else(monkeypatch, web):
+    queries = []
+
+    async def searxng(params):
+        queries.append(params["q"])
+        return [{"url": f"https://example.com/{i}", "title": title, "content": "text"} for i, title in enumerate((
+            "Bel Fuse, Inc. | Power solutions", "Beldex (BDX) price prediction",
+            "Bharat Electronics share price target 2030", "BEL (NSE: BEL) forecast"))]
+
+    async def no_pages(results):
+        return results
+
+    monkeypatch.setattr(web_search, "_searxng", searxng)
+    monkeypatch.setattr(web_search, "with_pages", no_pages)
+    results = await web.real_search("BEL over next 5 years?",
+                                    companies=[("Bharat Electronics Limited", "BEL")])
+
+    assert queries[0] == "Bharat Electronics share price target forecast"
+    # Pages naming the company come first; the Bel Fuse and Beldex ones are gone either way.
+    assert [r["title"] for r in results] == ["Bharat Electronics share price target 2030"]
+    assert web_search._is_company({"title": "BEL (NSE: BEL) forecast"}, "Bharat Electronics Limited", "BEL")
+
+
+@pytest.mark.parametrize("question, expected", [
+    ("BSE Sensex Performance on 1st Oct", date(2026, 10, 1)),
+    ("Nifty on October 1, 2025?", date(2025, 10, 1)),
+    ("BEL share price on 2026-12-24", date(2026, 12, 24)),
+    ("TCS share price on 30 Dec", date(2025, 12, 30)),
+    ("Sensex yesterday", date(2026, 12, 27)),
+    ("Sensex today", None),
+    ("BEL over next 5 years?", None),
+    ("Sensex on 31 June", None),
+])
+def test_asked_date(question, expected):
+    assert market_data.asked_date(question, today=date(2026, 12, 28)) == expected
+
+
+async def test_a_dated_question_gets_that_days_close(monkeypatch):
+    def handler(request):
+        tool = json.loads(request.content)["params"]["name"]
+        assert tool in ("get_quote", "get_price_history")  # no signal: it is about today
+        if tool == "get_quote":
+            return _reply({"symbol": "^BSESN", "name": "S&P BSE SENSEX", "date": "2026-12-28", "close": 82531.79})
+        return _reply([{"date": "2025-09-30", "close": 80000.0}, {"date": "2025-10-01", "close": 80800.0},
+                       {"date": "2025-10-03", "close": 81000.0}])
+
+    _server(monkeypatch, handler)
+    [source] = await market_data.lookup("Sensex on 1 October 2025")
+    assert source["content"] == ("S&P BSE SENSEX (^BSESN) closing price on 2025-10-01: 80800.0, "
+                                 "up 800.00 (1.00%) from 80000.0 on 2025-09-30.")
+
+    [holiday] = await market_data.lookup("Sensex on 2 October 2025")
+    assert holiday["content"].startswith("There was no trading in S&P BSE SENSEX (^BSESN) on 2025-10-02. ")
+    assert "82531" not in holiday["content"]

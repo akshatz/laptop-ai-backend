@@ -10,7 +10,7 @@ import json
 import logging
 import os
 import re
-from datetime import datetime, time, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 
 import httpx
 
@@ -55,6 +55,36 @@ def price_label(day: str, exchange: str, now: datetime | None = None) -> str:
     return "latest price" if day == local.date().isoformat() and local.time() < closes else "closing price"
 
 
+_MONTHS = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
+_MONTH = (r"(?P<m>jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|"
+          r"sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b\.?")
+_DAY = r"(?P<d>\d{1,2})(?:st|nd|rd|th)?\b"
+_YEAR = r"(?:,? (?P<y>20\d\d))?"
+_DATES = (re.compile(r"\b(?P<y>20\d\d)-(?P<m>\d\d)-(?P<d>\d\d)\b"),
+          re.compile(rf"\b{_DAY}(?: of)? {_MONTH}{_YEAR}", re.IGNORECASE),
+          re.compile(rf"\b{_MONTH} {_DAY}{_YEAR}", re.IGNORECASE))
+
+
+def asked_date(question: str, today: date | None = None) -> date | None:
+    """The past day a question is about ("on 1st Oct", "yesterday"), else None. Without a year it
+    is the latest such day."""
+    today = today or datetime.now(timezone(timedelta(hours=5.5))).date()
+    if re.search(r"\byesterday\b", question, re.IGNORECASE):
+        return today - timedelta(days=1)
+    for pattern in _DATES:
+        if found := pattern.search(question):
+            month = found["m"]
+            month = int(month) if month.isdigit() else _MONTHS.index(month[:3].lower()) + 1
+            try:
+                day = date(int(found["y"] or today.year), month, int(found["d"]))
+                if not found["y"] and day > today:
+                    day = day.replace(year=day.year - 1)
+            except ValueError:  # "31 June"
+                return None
+            return day if day < today else None
+    return None
+
+
 def symbols(question: str) -> list[str]:
     """Indices and capital tickers named in the question."""
     found = [_INDEX_SYMBOLS[m.lower().replace(" ", "")] for m in _INDEX.findall(question)]
@@ -91,12 +121,38 @@ async def _call(client: httpx.AsyncClient, tool: str, **arguments):
     return structured or json.loads(result["content"][0]["text"])
 
 
-async def _source(client: httpx.AsyncClient, symbol: str, exchange: str, outlook: bool) -> dict | None:
+async def _on_date(client: httpx.AsyncClient, quote: dict, symbol: str, exchange: str, day: date) -> dict | None:
+    """That day's close and its change, from the price history; None when it isn't covered."""
+    try:
+        history = await _call(client, "get_price_history", symbol=symbol, period="5y", exchange=exchange)
+    except Exception as exc:
+        log.warning("Market data history for %s failed: %s", symbol, exc)
+        return None
+    before = [point for point in history if point["date"] <= day.isoformat()]
+    if len(before) < 2:
+        return None
+    last, point = before[-2], before[-1]
+    name = quote.get("name") or quote["symbol"]
+    title = f"{name} ({quote['symbol']})"
+    change = point["close"] - last["close"]
+    line = (f"{title} closing price on {point['date']}: {point['close']}, "
+            f"{'up' if change >= 0 else 'down'} {abs(change):.2f} ({abs(change) / last['close']:.2%}) "
+            f"from {last['close']} on {last['date']}.")
+    if point["date"] != day.isoformat():
+        line = f"There was no trading in {title} on {day.isoformat()}. " + line
+    return {"title": f"Market data: {title}", "url": f"https://finance.yahoo.com/quote/{quote['symbol']}/history",
+            "content": line, "published": point["date"], "company": None}
+
+
+async def _source(client: httpx.AsyncClient, symbol: str, exchange: str, outlook: bool,
+                  day: date | None = None) -> dict | None:
     try:
         quote = await _call(client, "get_quote", symbol=symbol, exchange=exchange)
     except Exception as exc:
         log.warning("Market data for %s (%s) failed: %s", symbol, exchange, exc)
         return None
+    if day:  # today's price and signal would answer a different question
+        return await _on_date(client, quote, symbol, exchange, day)
     name = quote.get("name") or quote["symbol"]
     lines = [f"{name} ({quote['symbol']}) {price_label(quote['date'], exchange)} on {quote['date']}: {quote['close']}."]
     try:
@@ -111,7 +167,10 @@ async def _source(client: httpx.AsyncClient, symbol: str, exchange: str, outlook
         log.warning("Market data details for %s failed: %s", symbol, exc)
     return {"title": f"Market data: {name} ({quote['symbol']})",
             "url": f"https://finance.yahoo.com/quote/{quote['symbol']}",
-            "content": "\n".join(lines), "published": quote["date"]}
+            "content": "\n".join(lines), "published": quote["date"],
+            # For the web search: an index has no company name to search for.
+            "company": None if quote["symbol"].startswith("^") or not quote.get("name")
+            else (quote["name"], quote["symbol"].split(".")[0])}
 
 
 async def lookup(question: str, previous: str | None = None) -> list[dict]:
@@ -135,7 +194,7 @@ async def lookup(question: str, previous: str | None = None) -> list[dict]:
                 matches = [matches] if isinstance(matches, dict) else matches
                 names = [matches[0]["symbol"]] if matches else []
             outlook = web_search.is_outlook(question)
-            found = await asyncio.gather(*(_source(client, s, exchange, outlook) for s in names))
+            found = await asyncio.gather(*(_source(client, s, exchange, outlook, asked_date(question)) for s in names))
     except Exception as exc:
         log.warning("Market data lookup failed: %s", exc)
         return []
