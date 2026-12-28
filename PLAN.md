@@ -11,7 +11,7 @@ The remaining Open WebUI replacement work from [ROADMAP.md](ROADMAP.md), at abou
 | Tue 29 Dec | Banners, per-user permissions, groups; read the eval results | 3–4 h | |
 | Wed 30 Dec | Move Open WebUI chats and feedback across (back up first) | 2–4 h | |
 | Thu 31 Dec | Browser checks, bugs, family feedback | – | |
-| Fri 1 Jan | LLM tracing (step 4), if working that day | – | Built early, 28 Dec; still to check in OpenObserve |
+| Fri 1 Jan | LLM tracing (step 4), if working that day | – | Built early, 28 Dec (#149); traces seen in OpenObserve |
 
 ## Each day
 
