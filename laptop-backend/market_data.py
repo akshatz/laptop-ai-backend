@@ -35,9 +35,29 @@ _NOT_TICKERS = web_search._NOT_TICKERS | {"BSE", "NSE", "US", "USA", "UK", "USD"
                                           "RSI", "PE", "EPS", "CEO", "NYSE", "SIP", "FD", "IT", "I"}
 # "Infosys share price", "share price of Tata Motors": the company is looked up by name.
 _NAMED = (re.compile(r"\b(?:share|stock) price of ([A-Z][\w&.-]*(?: [A-Z][\w&.-]*){0,3})"),
-          re.compile(r"\b([A-Z][\w&.-]*(?: [A-Z][\w&.-]*){0,3}) (?:share|stock)s?\b"))
+          re.compile(r"\b([A-Z][\w&.-]*(?: [A-Z][\w&.-]*){0,3}) (?:share|stock)s?\b"),
+          # "Bharat Electronics Limited's historical price", "price history of Infosys"
+          re.compile(r"\b([A-Z][\w&.-]*(?: [A-Z][\w&.-]*){0,4})['’]s (?:historical |share |stock )*price"),
+          re.compile(r"\b(?:price (?:trend|history|movement|performance|chart|graph)|historical (?:share |stock )?price)"
+                     r" (?:of|for) ([A-Z][\w&.-]*(?: [A-Z][\w&.-]*){0,4})"))
 _QUESTION_WORDS = {"what", "how", "is", "are", "should", "can", "will", "show", "tell", "give", "the", "a",
                    "do", "does", "today's", "current", "latest", "buy", "sell"}
+
+
+# "Price trend" and "price history" ask how it moved, not what it is now.
+_HISTORY = re.compile(r"\b(?:price (?:trend|history|movement|performance|chart|graph)|historical (?:share |stock )?price"
+                      r"|(?:share|stock) (?:trend|history|performance))", re.IGNORECASE)
+_PERIODS = ((r"\b(?:5|five) ?years?\b", "5y", "five years"), (r"\b(?:6|six) ?months?\b", "6mo", "six months"),
+            (r"\b(?:3|three) ?months?\b|\bquarter\b", "3mo", "three months"),
+            (r"\b(?:1 |one |last |past )month\b", "1mo", "month"), (r"\bweek\b", "5d", "five trading days"))
+
+
+def history_period(question: str) -> tuple[str, str] | None:
+    """(period, in words) for a question about how a price moved, else None. A year unless it says."""
+    if not _HISTORY.search(question) or web_search.is_outlook(question):
+        return None
+    return next(((period, words) for pattern, period, words in _PERIODS
+                 if re.search(pattern, question, re.IGNORECASE)), ("1y", "year"))
 
 
 def _exchange(text: str) -> str:
@@ -144,8 +164,49 @@ async def _on_date(client: httpx.AsyncClient, quote: dict, symbol: str, exchange
             "content": line, "published": point["date"], "company": None}
 
 
+def _graph_points(history: list[dict], exchange: str) -> str:
+    """Up to 12 closes as "- Mar 2026: ₹412.95" lines, which the app draws as a graph
+    (answer_chart.py): each month's last close, or evenly spaced days for a short period."""
+    def day(point):
+        return date.fromisoformat(point["date"])
+
+    months = {point["date"][:7]: point for point in history}
+    if len(months) > 3:
+        step = max(1, len(months) // 12)
+        chosen = list(months.values())[::-step][:12][::-1]
+        label = "%b %Y"
+    else:
+        step = max(1, -(-len(history) // 12))
+        chosen = history[::-step][::-1]
+        label = "%b %d"
+    sign = "₹" if exchange in ("NSE", "BSE") else ""
+    return "\n".join(f"- {day(p).strftime(label)}: {sign}{p['close']}" for p in chosen)
+
+
+async def _movement(client: httpx.AsyncClient, quote: dict, symbol: str, exchange: str,
+                    period: tuple[str, str]) -> dict | None:
+    """A few lines on how the price moved, rather than every day's row."""
+    try:
+        history = await _call(client, "get_price_history", symbol=symbol, period=period[0], exchange=exchange)
+    except Exception as exc:
+        log.warning("Market data history for %s failed: %s", symbol, exc)
+        return None
+    if len(history) < 2:
+        return None
+    first, last = history[0], history[-1]
+    high, low = max(history, key=lambda p: p["close"]), min(history, key=lambda p: p["close"])
+    title = f"{quote.get('name') or quote['symbol']} ({quote['symbol']})"
+    change = (last["close"] - first["close"]) / first["close"]
+    content = (f"{title} over the past {period[1]} ({first['date']} to {last['date']}): "
+               f"{'up' if change >= 0 else 'down'} {abs(change):.1%}, from {first['close']} to {last['close']}.\n"
+               f"Highest close: {high['close']} on {high['date']}. Lowest close: {low['close']} on {low['date']}.\n\n"
+               f"{_graph_points(history, exchange)}")
+    return {"title": f"Market data: {title}", "url": f"https://finance.yahoo.com/quote/{quote['symbol']}/history",
+            "content": content, "published": last["date"], "company": None}
+
+
 async def _source(client: httpx.AsyncClient, symbol: str, exchange: str, outlook: bool,
-                  day: date | None = None) -> dict | None:
+                  day: date | None = None, period: tuple[str, str] | None = None) -> dict | None:
     try:
         quote = await _call(client, "get_quote", symbol=symbol, exchange=exchange)
     except Exception as exc:
@@ -153,6 +214,8 @@ async def _source(client: httpx.AsyncClient, symbol: str, exchange: str, outlook
         return None
     if day:  # today's price and signal would answer a different question
         return await _on_date(client, quote, symbol, exchange, day)
+    if period:
+        return await _movement(client, quote, symbol, exchange, period)
     name = quote.get("name") or quote["symbol"]
     lines = [f"{name} ({quote['symbol']}) {price_label(quote['date'], exchange)} on {quote['date']}: {quote['close']}."]
     try:
@@ -176,7 +239,7 @@ async def _source(client: httpx.AsyncClient, symbol: str, exchange: str, outlook
 async def lookup(question: str, previous: str | None = None) -> list[dict]:
     """Sources for a price question, else []. A follow-up ("should I buy it?") uses the previous
     question's company."""
-    if not API_KEY or not _INTENT.search(question):
+    if not API_KEY or not (_INTENT.search(question) or _HISTORY.search(question)):
         return []
     subject = question
     if not symbols(question) and not company_name(question) and previous \
@@ -195,7 +258,8 @@ async def lookup(question: str, previous: str | None = None) -> list[dict]:
                 matches = [matches] if isinstance(matches, dict) else matches
                 names = [matches[0]["symbol"]] if matches else []
             outlook = web_search.is_outlook(question)
-            found = await asyncio.gather(*(_source(client, s, exchange, outlook, asked_date(question)) for s in names))
+            found = await asyncio.gather(*(_source(client, s, exchange, outlook, asked_date(question), history_period(question))
+                                           for s in names))
     except Exception as exc:
         log.warning("Market data lookup failed: %s", exc)
         return []

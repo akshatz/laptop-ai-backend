@@ -4,6 +4,8 @@ from datetime import date, datetime, timezone
 import httpx
 import pytest
 
+import answer_chart
+import chart_figures
 import market_data
 import routers.chats
 import web_search
@@ -175,3 +177,44 @@ def test_why_buy_is_about_the_previous_company(question):
     assert market_data.symbols(question) == []
     assert web_search.about_market(question, "BEL share price?")
     assert market_data.is_enough(question)
+
+
+@pytest.mark.parametrize("question, period", [
+    ("What is Bharat Electronics Limited's historical price trend?", ("1y", "year")),
+    ("BEL price history over 5 years", ("5y", "five years")),
+    ("Price trend of Infosys in the last month", ("1mo", "month")),
+    ("BEL share price today", None),
+    ("BEL price trend over next 5 years", None),
+])
+def test_history_period(question, period):
+    assert market_data.history_period(question) == period
+
+
+def test_company_name_with_an_apostrophe():
+    assert market_data.company_name("What is Bharat Electronics Limited's historical price trend?") \
+        == "Bharat Electronics Limited"
+
+
+async def test_a_trend_question_gets_a_summary_not_every_row(monkeypatch):
+    def handler(request):
+        params = json.loads(request.content)["params"]
+        if params["name"] == "search_stocks":
+            return _reply([{"symbol": "BEL", "name": "Bharat Electronics Limited"}])
+        if params["name"] == "get_quote":
+            return _reply({"symbol": "BEL.NS", "name": "Bharat Electronics Limited", "date": "2026-12-28", "close": 120.0})
+        assert params["name"] == "get_price_history" and params["arguments"]["period"] == "1y"
+        return _reply([{"date": "2025-12-29", "close": 100.0}, {"date": "2026-03-02", "close": 90.0},
+                       {"date": "2026-06-01", "close": 150.0}, {"date": "2026-12-28", "close": 120.0}])
+
+    _server(monkeypatch, handler)
+    [source] = await market_data.lookup("What is Bharat Electronics Limited's historical price trend?")
+
+    assert source["content"] == (
+        "Bharat Electronics Limited (BEL.NS) over the past year (2025-12-29 to 2026-12-28): up 20.0%, "
+        "from 100.0 to 120.0.\nHighest close: 150.0 on 2026-06-01. Lowest close: 90.0 on 2026-03-02.\n\n"
+        "- Dec 2025: ₹100.0\n- Mar 2026: ₹90.0\n- Jun 2026: ₹150.0\n- Dec 2026: ₹120.0")
+
+    # The app draws these as a line graph.
+    chart = answer_chart.chart_data(source["content"] + " [1]")
+    assert [p["base"] for p in chart["points"]] == [100.0, 90.0, 150.0, 120.0] and chart["prefix"] == "₹"
+    assert chart_figures.views(chart, "BEL price history")["selected"] == "line"
