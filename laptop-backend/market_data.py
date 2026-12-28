@@ -102,7 +102,6 @@ async def _source(client: httpx.AsyncClient, symbol: str, exchange: str, outlook
     try:
         signal = await _call(client, "get_recommendation", symbol=symbol, exchange=exchange)
         lines.append(f"{signal['text']} {signal['note']}")
-        lines.append("The 50-day high and low cover the last 50 trading days; they are not from one date.")
         if outlook:
             history = await _call(client, "get_price_history", symbol=symbol, period="5y", exchange=exchange)
             years = {point["date"][:4]: point for point in history}  # each year's last close
