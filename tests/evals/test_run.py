@@ -232,3 +232,10 @@ def test_compare_two_runs(tmp_path, capsys):
     assert "rag.top_k: 6 → 8" in out and "passed: 1/2 → 1/2" in out
     assert "now passing:\n  x" in out and "now failing:\n  y" in out
     assert "median answer time: 50 s → 40 s" in out
+
+
+def test_a_refusal_with_a_curly_apostrophe_counts():
+    assert run.ABSTAIN.search("I couldn’t find this".replace("’", "'"))
+    info = {"searched": False, "domains": set()}
+    checks = run.score({"expect": {"abstain": True}}, "I couldn’t find this in your documents or on the web.", info)
+    assert checks["abstains"]

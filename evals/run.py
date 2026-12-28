@@ -211,7 +211,8 @@ def score(case: dict, answer: str, info: dict) -> dict:
     if "min_domains" in expect:
         checks[f"{expect['min_domains']}+ sites"] = len(info["domains"]) >= expect["min_domains"]
     if "abstain" in expect:
-        said_unknown = ABSTAIN.search(answer) is not None
+        # Models and laptop-backend's own refusal write a curly apostrophe (couldn’t).
+        said_unknown = ABSTAIN.search(answer.replace("’", "'")) is not None
         checks["abstains" if expect["abstain"] else "answers"] = said_unknown == expect["abstain"]
     return checks
 
