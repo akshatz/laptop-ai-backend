@@ -17,7 +17,7 @@ The details (design decisions, past failures, things to re-test) are in `docs/in
 | Compose, OpenObserve, alerts, log shippers | `devops/docker-compose.yml`, `devops/openobserve/`, `devops/otel-collector/` | `docs/internals/observability.md` |
 | Open WebUI settings, answer quality, web search, `loader.js` | `devops/open-webui/`, `devops/searxng/` | `docs/internals/open-webui.md` |
 | Open WebUI Functions and their `fn_*` tables | `devops/open-webui/functions/`, `migrations/` | `docs/internals/open-webui-functions.md` |
-| authentik, Caddy, SSO status script | `authentik/`, `devops/caddy/` | `docs/internals/auth.md` |
+| authentik, Caddy, SSO status script | `authentik/`, `devops/caddy/` | `docs/internals/auth.md` (public access plan: `docs/internals/cloudflare-tunnel.md`) |
 | OpenBao | `openbao/` | `docs/internals/openbao.md` |
 | opencode, Attu, Milvus, Passbolt | `devops/opencode/`, `milvus/` | `docs/internals/services.md` |
 | Tests, docs layout, deleted branches | `tests/`, `.github/` | `docs/internals/repo.md` |
