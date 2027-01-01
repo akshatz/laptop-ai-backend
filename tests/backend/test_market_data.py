@@ -8,6 +8,7 @@ from langchain_core.documents import Document
 import answer_chart
 import chart_figures
 import market_data
+from routers import chats
 import mcp_mock
 import routers.chats
 import web_search
@@ -96,6 +97,34 @@ async def test_a_day_high_question_gets_that_days_range(monkeypatch):
 
     assert "day's high 82373.7, day's low 81782.66" in source["content"]
     assert not market_data.asks_day_range("Sensex 52 week high")
+
+
+async def test_a_will_it_rise_question_gets_no_buy_label(monkeypatch):
+    question = "Will Bharat Electronics Limited's stock price continue to rise?"
+
+    def handler(request):
+        params = json.loads(request.content)["params"]
+        return _reply({
+            "search_stocks": [{"symbol": "BEL"}],
+            "get_quote": {"symbol": "BEL.NS", "name": "Bharat Electronics Limited", "date": "2027-01-01",
+                          "close": 404.75},
+            "get_recommendation": {"text": "50-day closing high 426.90, low 362.00. BUY: trend up.",
+                                   "note": "Not investment advice."},
+            "get_price_history": [{"date": "2027-01-01", "close": 404.75}],
+        }[params["name"]])
+
+    _server(monkeypatch, handler)
+    [source] = await market_data.lookup(question)
+
+    assert "426.90" in source["content"] and "BUY" not in source["content"]
+    assert not market_data.is_enough(question)  # forecasts are searched for too
+
+
+def test_the_price_is_the_last_line_of_a_direction_answer():
+    head, tail = chats._trend_and_price([{"content": "BEL closing price on 2027-01-01: 404.75.\nRSI is 36."}])
+
+    assert head == "**Trend (from the market data)**\n\nRSI is 36. [1]\n\n"
+    assert tail.strip() == "BEL closing price on 2027-01-01: 404.75. [1]"
 
 
 async def test_a_failing_server_gives_nothing(monkeypatch):
