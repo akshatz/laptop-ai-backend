@@ -171,6 +171,13 @@ def compared_items(question: str) -> list[str]:
     return items
 
 
+def earlier_stock_question(questions: list[str]) -> str | None:
+    """The latest of the chat's earlier questions that names a stock, for a follow-up ("what are the
+    recommendations for 3 of them?"). Not simply the last question: asked twice, or after a remark
+    with no stock in it, that one names nothing."""
+    return next((q for q in reversed(questions) if symbols(q) or company_name(q) or compared_items(q)), None)
+
+
 async def _resolve(mcp, item: str, exchange: str) -> str | None:
     """The symbol of one compared item: an index or ticker as written, else the listing whose name
     starts like it ("Techm" is Tech Mahindra). None when nothing close is listed, so that a loose

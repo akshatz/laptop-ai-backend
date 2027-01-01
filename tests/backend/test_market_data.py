@@ -233,6 +233,13 @@ async def test_a_compared_company_is_found_by_name(monkeypatch):
     assert market_data.is_enough("TCS vs LTIM vs Techm")
 
 
+def test_a_follow_up_looks_back_to_the_last_question_that_names_a_stock():
+    asked = ["What is BEL share price?", "TCS vs INFY price", "What are the recommendation for 3 of them?",
+             "What are the recommendation for 3 of them?"]
+    assert market_data.earlier_stock_question(asked) == "TCS vs INFY price"
+    assert market_data.earlier_stock_question(["hello", "thanks"]) is None
+
+
 async def test_a_recommendation_follow_up_keeps_the_signal_of_each_stock(monkeypatch):
     def handler(request):
         params = json.loads(request.content)["params"]
