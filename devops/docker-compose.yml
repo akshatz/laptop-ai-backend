@@ -7,7 +7,7 @@ services:
     container_name: laptop-postgres
     restart: unless-stopped
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
@@ -87,9 +87,9 @@ services:
       - PYROSCOPE_MEMBERLIST_INTERFACE_NAMES=lo
     restart: unless-stopped
     ports:
-      - "3001:3000" # 👈 Grafana Dashboard UI
-      - "4317:4317" # OTLP gRPC Ingestion Port
-      - "4318:4318" # OTLP HTTP Ingestion Port
+      - "127.0.0.1:3001:3000" # 👈 Grafana Dashboard UI
+      - "127.0.0.1:4317:4317" # OTLP gRPC Ingestion Port
+      - "127.0.0.1:4318:4318" # OTLP HTTP Ingestion Port
     volumes:
       - lgtm-data:/data
     networks:
@@ -101,7 +101,7 @@ services:
     container_name: laptop-openobserve
     restart: unless-stopped
     ports:
-      - "5080:5080"   # Web UI + HTTP API + OTLP/HTTP ingestion
+      - "127.0.0.1:5080:5080"   # Web UI + HTTP API + OTLP/HTTP ingestion
     environment:
       - ZO_ROOT_USER_EMAIL=${OPENOBSERVE_ROOT_USER_EMAIL}
       - ZO_ROOT_USER_PASSWORD=${OPENOBSERVE_ROOT_USER_PASSWORD}
@@ -274,7 +274,7 @@ services:
     container_name: laptop-open-webui
     restart: unless-stopped
     ports:
-      - "8082:8080"
+      - "127.0.0.1:8082:8080"
     environment:
       - OLLAMA_BASE_URL=http://ollama:11434
       - WEBUI_SECRET_KEY=${WEBUI_SECRET_KEY}
@@ -738,7 +738,7 @@ services:
     cap_add:
       - IPC_LOCK
     ports:
-      - "8200:8200"
+      - "127.0.0.1:8200:8200"
     volumes:
       - openbao-data:/openbao/data
       # Audit log (audit "file" device in config.hcl), tailed by openbao-audit-shipper
@@ -816,7 +816,7 @@ services:
     container_name: local-dev-backend
     restart: unless-stopped
     ports:
-      - "8011:8000"
+      - "127.0.0.1:8011:8000"
     environment:
       - OPENBAO_ADDR=http://openbao:8200
       - OPENBAO_ROLE_ID=${OPENBAO_ROLE_ID}
