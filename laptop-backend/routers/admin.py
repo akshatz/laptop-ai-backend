@@ -1,5 +1,6 @@
 """Admin-only views (users.role == "admin")."""
 
+import uuid
 from datetime import datetime, timedelta, timezone
 from typing import List
 
@@ -9,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from db import get_db
 from models import UserModel, UserSessionModel
-from schemas import SignedInSession
+from schemas import PendingUser, SignedInSession
 from sessions import SESSION_COOKIE, SESSION_MAX_AGE, current_user, unsign
 
 router = APIRouter(prefix="/admin", tags=["admin"])
@@ -50,3 +51,24 @@ async def signed_in_sessions(request: Request, admin: UserModel = Depends(admin_
         )
         for s, u in rows
     ]
+
+
+@router.get("/users/pending", response_model=List[PendingUser])
+async def pending_users(admin: UserModel = Depends(admin_user), db: AsyncSession = Depends(get_db)):
+    """Accounts waiting for approval (inactive), oldest first. Only fills when SIGNUP_APPROVAL is on,
+    or for accounts an admin deactivated."""
+    rows = (await db.execute(
+        select(UserModel).where(UserModel.is_active.is_(False)).order_by(UserModel.created_at)
+    )).scalars().all()
+    return [PendingUser(id=u.id, name=u.name, email=u.email, created_at=u.created_at) for u in rows]
+
+
+@router.post("/users/{user_id}/approve", response_model=PendingUser)
+async def approve_user(user_id: uuid.UUID, admin: UserModel = Depends(admin_user), db: AsyncSession = Depends(get_db)):
+    """Activates an account so its owner can sign in."""
+    user = (await db.execute(select(UserModel).where(UserModel.id == user_id))).scalar_one_or_none()
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No such user.")
+    user.is_active = True
+    await db.commit()
+    return PendingUser(id=user.id, name=user.name, email=user.email, created_at=user.created_at)
