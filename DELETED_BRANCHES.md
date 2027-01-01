@@ -195,6 +195,7 @@ For a branch with two PRs, the last commit belongs to the later one.
 | `fix/exchange-own-question` | `739424e9dc33e780d5d7ed385a3765a33752d3b9` | #181 | 2027-01-01 | 2027-01-01 | Exchange dropdown re-asks your own question; a company not listed on the exchange is said so |
 | `docs/roadmap-exchange` | `7997a816d8bde9097cebe74c40654a6ed04e53f0` | #182 | 2027-01-01 | 2027-01-01 | Roadmap: #179 to #181 merged, what is still open |
 | `fix/compare-company-names` | `b4aa1c67686e39fa070a22bc6ee16ff1b00c8a08` | #180, #183 | 2027-01-01 | 2027-01-01 | Exchange dropdown re-asks the user's own question; a company not listed on the exchange is said so |
+| `docs/readme-license` | `273f045c0916ce59c4dda83cc6bde2be14dabf46` | #184 | 2027-01-01 | 2027-01-01 | README: a personal project, independent of any employer |
 <!-- deleted-branches:end -->
 
 ## Updating this list
