@@ -15,6 +15,9 @@ import logging.handlers
 import os
 import sys
 from typing import Mapping
+from urllib.parse import unquote
+
+import guardrails
 
 LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL")
 FORMAT = "%(asctime)s %(levelname)-8s %(name)s: %(message)s"
@@ -22,6 +25,20 @@ FORMAT = "%(asctime)s %(levelname)-8s %(name)s: %(message)s"
 # get the level and the file handler directly.
 UVICORN_LOGGERS = ("uvicorn", "uvicorn.error", "uvicorn.access")
 _OURS = "_laptop_backend_handler"
+
+
+class _Redacting(logging.Formatter):
+    """The finished line, tracebacks included, without personal data."""
+
+    def format(self, record: logging.LogRecord) -> str:
+        return guardrails.redact(super().format(record))
+
+
+def _redact_args(record: logging.LogRecord) -> bool:
+    """For uvicorn's access lines, which have their own formatter (a search is in the URL)."""
+    if isinstance(record.args, tuple):
+        record.args = tuple(guardrails.redact(unquote(a)) if isinstance(a, str) else a for a in record.args)
+    return True
 
 
 def _positive_int(env: Mapping[str, str], name: str, default: int) -> int:
@@ -37,7 +54,8 @@ def configure(env: Mapping[str, str] = os.environ) -> None:
     asked = (env.get("LOG_LEVEL") or "INFO").strip().upper()
     asked = "WARNING" if asked == "WARN" else asked
     level = getattr(logging, asked) if asked in LEVELS else logging.INFO
-    formatter = logging.Formatter(FORMAT)
+    formatter = _Redacting(FORMAT)
+    logging.getLogger("uvicorn.access").addFilter(_redact_args)
 
     console = logging.StreamHandler(sys.stderr)
     console.setFormatter(formatter)

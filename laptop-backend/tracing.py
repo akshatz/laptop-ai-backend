@@ -10,6 +10,8 @@ from contextlib import contextmanager
 from opentelemetry import trace
 from opentelemetry.trace import Status, StatusCode
 
+import guardrails
+
 _tracer = trace.get_tracer("laptop-backend")
 
 
@@ -35,7 +37,7 @@ def add_text(name: str, text: str, env=os.environ, limit: int = 500) -> None:
     """Puts a question, answer or search query on the current span, unless TRACE_TEXT=false: it can
     then be read by anyone with OpenObserve, and stays there when the chat is deleted."""
     if env.get("TRACE_TEXT", "true").strip().lower() not in ("false", "0", "no"):
-        trace.get_current_span().set_attribute(name, text[:limit])
+        trace.get_current_span().set_attribute(name, guardrails.redact(text)[:limit])
 
 
 def current():
