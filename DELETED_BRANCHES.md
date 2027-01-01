@@ -171,6 +171,8 @@ For a branch with two PRs, the last commit belongs to the later one.
 | `feat/shared-knowledge` | `cb884ef3f9d8ae461c9749d4100d8657740651f5` | #155 | 2027-01-01 | 2027-01-01 | Collections: documents shared across chats, picked per chat |
 | `feat/answer-reuse` | `3dff3d36b43cd01c610aac2df16b4762cc633d38` | #156 | 2027-01-01 | 2027-01-01 | Reuse earlier answers to the same question |
 | `feat/past-searches` | `17e0b0a3fcf284d8669d1656c170f8ef1d17b4ce` | #157 | 2027-01-01 | 2027-01-01 | Read every search result, and reuse pages from earlier searches |
+| `feat/guardrails` | `e88ce54107db0c4d44df33a3c49d285ed78f57ae` | #158 | 2027-01-01 | 2027-01-01 | Guardrails: screen web text, mask personal data in logs and traces |
+| `feat/app-log-shipper` | `a6f75be094279908f7e233f91259aa149a60788d` | #159 | 2027-01-01 | 2027-01-01 | Send laptop-backend's and laptop-frontend's logs to OpenObserve |
 <!-- deleted-branches:end -->
 
 ## Updating this list
