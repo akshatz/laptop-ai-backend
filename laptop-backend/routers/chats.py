@@ -19,6 +19,7 @@ import chat_service
 import db
 import file_text
 import market_data
+import past_searches
 import research
 import stock_csv
 import tracing
@@ -777,6 +778,8 @@ async def _write_answer(chat: UserChatModel, question: str, history: list,
         by_name = {"companies": companies} if companies else {}
         gather = research.gather if research.ENABLED else web_search.search
         web_results = market + (await gather(question, previous, **by_name) if web_searched else [])
+        if web_searched:
+            web_results = await past_searches.add(question, previous, web_results)
         web_searched = web_searched or bool(market)
     if found is not None:
         found.update(web_searched=web_searched, web_results=web_results)

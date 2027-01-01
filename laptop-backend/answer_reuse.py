@@ -25,10 +25,15 @@ _MOVES = re.compile(r"\b(today|tonight|tomorrow|yesterday|now|current(ly)?|lates
                     r"headlines?|weather|forecast|scores?|prices?|rates?|this (week|month|year))\b", re.IGNORECASE)
 
 
+def moves(question: str, previous: str | None = None) -> bool:
+    """Whether the answer changes with time, so nothing stored should stand in for a new look."""
+    return bool(_MOVES.search(question)) or web_search.about_market(question, previous)
+
+
 async def _key(db: AsyncSession, chat: UserChatModel, question: str, history: list) -> str | None:
     """None when this question's answer mustn't be reused."""
     previous = next((m.content for m in reversed(history) if m.type == "human"), None)
-    if REUSE_HOURS <= 0 or _MOVES.search(question) or web_search.about_market(question, previous):
+    if REUSE_HOURS <= 0 or moves(question, previous):
         return None
     ids = [uuid.UUID(str(i)) for i in chat.collection_ids or []]
     shared = select(CollectionDocumentModel.document_id).where(CollectionDocumentModel.collection_id.in_(ids))
