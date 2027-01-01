@@ -77,6 +77,20 @@ button { padding: 0.45rem 1rem; cursor: pointer; font: inherit; }
 .bubble { white-space: pre-wrap; line-height: 1.55; }
 .msg.user .bubble { background: var(--user-bg); padding: 0.6rem 0.95rem; border-radius: 18px; max-width: 80%; }
 .msg.assistant .bubble { padding: 0.2rem 0; }
+/* Answers are Markdown; their own elements make the line breaks. */
+.markdown { white-space: normal; overflow-wrap: anywhere; }
+.markdown > :first-child { margin-top: 0; }
+.markdown > :last-child { margin-bottom: 0; }
+.markdown p, .markdown ul, .markdown ol, .markdown pre, .markdown blockquote, .table-scroll { margin: 0 0 0.7rem; }
+.markdown h1, .markdown h2, .markdown h3, .markdown h4 { margin: 1rem 0 0.5rem; font-size: 1.1rem; }
+.markdown ul, .markdown ol { padding-left: 1.4rem; }
+.markdown blockquote { padding-left: 0.8rem; border-left: 3px solid var(--border); color: var(--muted); }
+.markdown code { font-size: 0.9em; background: var(--hover); border-radius: 4px; padding: 0.1em 0.3em; }
+.markdown pre { background: var(--hover); border-radius: 8px; padding: 0.7rem 0.9rem; overflow-x: auto; }
+.markdown pre code { background: none; padding: 0; overflow-wrap: normal; }
+.table-scroll { overflow-x: auto; padding-bottom: 1px; }
+.markdown table { border-collapse: collapse; overflow-wrap: normal; }
+.markdown th, .markdown td { border: 1px solid var(--border); padding: 0.25rem 0.7rem; }
 .signal.buy { color: #15803d; }
 .signal.hold { color: var(--muted); }
 .signal.sell { color: #c62828; }
