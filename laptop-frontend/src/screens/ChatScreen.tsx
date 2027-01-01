@@ -78,10 +78,6 @@ const POLL_PENDING_MS = 3000;
 // answer can take many minutes, and one lost in a restart never comes).
 const isAnswering = async (chatId: string) => !!(await api.chats()).find(c => c.id === chatId)?.answering;
 
-// Open WebUI, the stack's other chat app (same authentik account), through Caddy's HTTPS. Caddy
-// serves `localhost` and the LAN host, not 127.0.0.1.
-const OPEN_WEBUI_URL = `https://${location.hostname === '127.0.0.1' ? 'localhost' : location.hostname}:8444/`;
-
 // Ollama names without a tag mean :latest (laptop-backend's chat_service._with_tag).
 const withTag = (name: string) => (name.includes(':') ? name : name + ':latest');
 
@@ -700,9 +696,6 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
           )}
         </details>
 
-        <a className="side-action" href={OPEN_WEBUI_URL} target="_blank" rel="noopener noreferrer"
-          title="Open WebUI, in a new tab">💬 Open WebUI ↗</a>
-
         {user && (
           <input type="search" className="side-search" value={search} onChange={e => setSearch(e.target.value)}
             onKeyDown={e => { if (e.key === 'Escape') setSearch(''); }} placeholder="Search chats" aria-label="Search chats" />
@@ -777,7 +770,7 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
           <section className="messages">
             <div className="thread empty">
               <h2>Welcome to Laptop Dev Chat</h2>
-              <p className="muted">Sign in with your family account, the same one you use for Open WebUI.</p>
+              <p className="muted">Sign in with your family account.</p>
               <a className="button" href={SIGN_IN_URL}>Sign in</a>
             </div>
           </section>

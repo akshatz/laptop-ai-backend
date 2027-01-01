@@ -46,13 +46,15 @@ Steps 1–4 are the core switch (family can move over after 22 Nov); 9–10 may 
 
 Merged: market-data's logs in OpenObserve (#172); "closing price" and day high/low answered from market data (#173); "will it rise or fall" questions analysed instead of labelled BUY (#174); price charts (1D to 5Y), percent comparison of two or three stocks, and "X vs Y" answered from market data (#175); collection picker removed from the message box, and a "This window" tag in Signed-in users (#177).
 
-Open: Open WebUI retirement, with `:8444` redirecting to laptop-frontend, opt-in `openwebui` profile (#171); backup script (#169); GPU override (#117).
+Done on this laptop, not in git: Tailscale installed and `OPEN_WEBUI_HOST` switched to its address (2027-01-01), so the app works from outside home for devices on the same Tailscale account. Still to do: test from a phone on mobile data, OpenBao's sign-in address, HTTPS for laptop-frontend, 2FA.
+
+Open: `:8444` and authentik's root redirecting to laptop-frontend (#179); opt-in `openwebui` profile (#171); backup script (#169); GPU override (#117).
 
 ### Before relying on it (production)
 
 1. Backups: scheduled, off the laptop, including authentik, OpenBao and `.env`, with one tested restore.
 2. Require 2FA (`AUTHENTIK_MFA_REQUIRED=true`).
-3. Private access from outside home (for example Tailscale) and HTTPS for laptop-frontend; test sign-in from another device.
+3. Private access from outside home: Tailscale is installed and the stack uses its address; still to do: test sign-in from a phone on mobile data, and HTTPS for laptop-frontend.
 4. Serve a built frontend instead of Vite's development server.
 
 ### Known bugs (found by reading #175, not reproduced)
