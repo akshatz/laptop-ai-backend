@@ -45,7 +45,7 @@ flowchart TB
     end
 
     subgraph obs["Observability"]
-        shippers["4 OTel Collector shippers<br/>tail the logs of Open WebUI (audit, queries),<br/>Ollama, OpenBao (audit), authentik (events)"]
+        shippers["5 OTel Collector shippers<br/>send the logs of Open WebUI (audit, queries),<br/>Ollama, OpenBao (audit), authentik (events),<br/>laptop-backend and laptop-frontend"]
         openobserve["openobserve :5080"]
     end
 
@@ -94,14 +94,15 @@ All services share the `ai-network` Docker bridge network, orchestrated via [dev
 | `openbao` | Secrets storage (Postgres creds, AppRole broker) | 8200 |
 | `passbolt-db` | MariaDB for Passbolt (dedicated, separate from postgres-db), opt-in with it | (internal) |
 | `passbolt` | Password manager, opt-in (`--profile passbolt`) | 8443 → 443 |
-| `laptop-backend` | FastAPI app: auth, chats, RAG document ingestion, document collections shared across chats, reuse of recent answers | 8011 → 8000 |
+| `laptop-backend` | FastAPI app: auth, chats, RAG document ingestion, document collections shared across chats, reuse of recent answers; drops lines in web text that address the model and masks personal data in its logs and traces | 8011 → 8000 |
 | `laptop-frontend` | React (Vite + TypeScript) chat UI for laptop-backend, a separate app in [laptop-frontend/](laptop-frontend/): sign-in through authentik (same account as Open WebUI), chats, documents, collections; Vite's development server forwards `/api/*` to laptop-backend (see [docs/laptop-frontend.md](docs/laptop-frontend.md)) | 8012 |
-| `market-data` | Stock and index prices, history, news and a rule-based signal as an MCP server, built from the separate `market-data-mcp` repository; needs `MARKET_DATA_API_KEY`; `laptop-backend` asks it about share and index prices | 127.0.0.1:8013 → 8000 |
+| `market-data` | Stock and index prices, history, news and a rule-based signal as an MCP server, built from the separate `market-data-mcp` repository; needs `MARKET_DATA_API_KEY`; `laptop-backend` asks it about share and index prices through the MCP SDK's client | 127.0.0.1:8013 → 8000 |
 | `openobserve` | O2 observability platform: logs, audit trails and one trace per laptop-backend answer ([Tracing](docs/laptop-backend.md#tracing); see [Logs in OpenObserve](docs/observability.md#logs-in-openobserve)) | 5080 |
 | `openwebui-audit-shipper` | OpenTelemetry Collector shipping Open WebUI's audit log (who did what) and query log to O2 | (internal) |
 | `ollama-log-shipper` | OpenTelemetry Collector shipping Ollama's request log (read from its Docker log file) to O2 | (internal) |
 | `openbao-audit-shipper` | OpenTelemetry Collector shipping OpenBao's audit log to O2 | (internal) |
 | `authentik-events-shipper` | OpenTelemetry Collector shipping authentik's audit events to O2 | 127.0.0.1:24224 (fluentd, from Docker) |
+| `app-log-shipper` | OpenTelemetry Collector shipping laptop-backend's log file and laptop-frontend's console output to O2 | 127.0.0.1:24225 (fluentd, from Docker) |
 | `lgtm` | Grafana + Loki + Tempo + Mimir. **Optional**: compose profile `lgtm`, not started by default (saves ~0.8 GB RAM); start it with `docker compose -f devops/docker-compose.yml --profile lgtm up -d lgtm` | 3001 (UI), 4317/4318 (OTLP) |
 | `milvus-init-auth` | One-shot job that rotates Milvus's default root password | (runs on `up`, then exits) |
 | `authentik-db-init` | One-shot job that creates the `authentik` database | (runs on `up`, then exits) |
