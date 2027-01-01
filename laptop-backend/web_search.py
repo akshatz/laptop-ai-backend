@@ -26,7 +26,7 @@ DECISION_MODEL = os.environ.get("WEB_SEARCH_DECISION_MODEL", DEFAULT_CHAT_MODEL)
 MAX_RESULTS = int(os.environ.get("WEB_SEARCH_RESULTS", "5"))
 # The top results' pages are downloaded and their text used instead of SearXNG's one-line
 # snippets (a snippet never holds a whole recipe or table). 0 = snippets only.
-FETCH_PAGES = int(os.environ.get("WEB_SEARCH_FETCH_PAGES", "3"))
+FETCH_PAGES = int(os.environ.get("WEB_SEARCH_FETCH_PAGES", str(MAX_RESULTS)))
 PAGE_CHARS = int(os.environ.get("WEB_SEARCH_PAGE_CHARS", "3000"))
 PAGE_TIMEOUT = 8
 # A page giving less text than this (video pages, ones built by JavaScript) counts as unreadable and

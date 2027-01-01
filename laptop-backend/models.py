@@ -127,3 +127,12 @@ class AnswerCacheModel(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
     hits: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
 
+
+class WebPageModel(Base):
+    """Text of a web page read for an earlier answer, searched again later (past_searches.py)."""
+    __tablename__ = "web_pages"
+    url: Mapped[str] = mapped_column(Text, primary_key=True)
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    published: Mapped[Optional[str]] = mapped_column(String(10), nullable=True)
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)

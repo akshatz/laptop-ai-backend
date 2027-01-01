@@ -112,6 +112,15 @@ class ChatDocumentModel(Base):
 # 🚀 2. ASYNC MIGRATION MACHINE RUNNER
 DATABASE_URL = os.environ["INIT_DB_DATABASE_URL"]
 
+class WebPageModel(Base):
+    """Text of a web page read for an earlier answer, searched again later (past_searches.py)."""
+    __tablename__ = "web_pages"
+    url: Mapped[str] = mapped_column(Text, primary_key=True)
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    published: Mapped[Optional[str]] = mapped_column(String(10), nullable=True)
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+
 async def run_migrations():
     print("⏳ Connecting to laptop database container...")
     engine = create_async_engine(

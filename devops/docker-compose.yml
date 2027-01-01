@@ -805,6 +805,8 @@ services:
       - WEB_SEARCH_DECISION_MODEL=llama3.2
       # Hours a repeated question gets the stored answer again (0 = off).
       - ANSWER_REUSE_HOURS=${ANSWER_REUSE_HOURS:-24}
+      # Days pages read for earlier searches are kept and searched again (0 = off).
+      - PAST_SEARCH_DAYS=${PAST_SEARCH_DAYS:-7}
       # search → read → check → search again (laptop-backend/research.py)
       - RESEARCH_AGENT=${RESEARCH_AGENT:-false}
       - FOLLOW_UP_SUGGESTIONS=${FOLLOW_UP_SUGGESTIONS:-true}
