@@ -62,7 +62,7 @@ def test_page_text_keeps_the_content_and_drops_the_page_furniture():
 
 async def test_with_pages_uses_page_text_and_keeps_snippets_on_failure(monkeypatch):
     async def fake_fetch(client, url):
-        return ("Full recipe text " * 5, "2026-10-19") if url.endswith("/good") else ("", None)
+        return ("Full recipe text " * 50, "2026-10-19") if url.endswith("/good") else ("", None)
 
     monkeypatch.setattr(web_search, "_fetch_page", fake_fetch)
     results = [{"title": "A", "url": "https://x/good", "content": "snippet a"},
@@ -108,3 +108,25 @@ async def test_search_tries_the_last_day_first(monkeypatch, web):
     results = await web.real_search("Sensex today")
     assert [c.get("time_range") for c in calls] == ["day", "month"]
     assert results[0]["published"] == "2026-10-19"
+
+
+async def test_with_pages_replaces_unreadable_pages_with_later_results(monkeypatch):
+    async def fetch(client, url):
+        return ("page text " * 100, None) if url in ("u3", "u7", "u8") else ("menu", None)
+
+    monkeypatch.setattr(web_search, "_fetch_page", fetch)
+    monkeypatch.setattr(web_search, "FETCH_PAGES", 3)
+    monkeypatch.setattr(web_search, "MAX_RESULTS", 5)
+    results = [{"title": "t", "url": f"u{i}", "content": "snippet", "published": None} for i in range(1, 11)]
+    out = await web_search.with_pages(results)
+    assert [r["url"] for r in out] == ["u1", "u2", "u3", "u7", "u8"]
+    assert [len(r["content"]) > 500 for r in out] == [False, False, True, True, True]
+
+
+def test_trailing_refusal_is_dropped_from_a_real_answer():
+    refusal = "I couldn't find this in your documents or on the web."
+    assert routers.chats._without_stray_refusal(f"He died [3]. {refusal}") == "He died [3]."
+    assert routers.chats._without_stray_refusal(f"He died [3].\n{refusal}") == "He died [3]."
+    assert routers.chats._without_stray_refusal(refusal) == refusal
+    quoted = f"The app then replies: {refusal}"
+    assert routers.chats._without_stray_refusal(quoted) == quoted

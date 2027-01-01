@@ -3,7 +3,7 @@
 For each question a short prompt asks a model whether answering needs current information from
 the web (WEB) or not (NO); only WEB searches SearXNG (same instance Open WebUI uses). The result
 snippets (title, URL, text) become numbered sources in the answer's context; for the top
-WEB_SEARCH_FETCH_PAGES results the page itself is downloaded and its text used instead. Any failure (model
+WEB_SEARCH_FETCH_PAGES results with a readable page, that text is used instead. Any failure (model
 or SearXNG down, timeout) means answering without the web rather than failing the chat.
 WEB_SEARCH=auto (default) decides per question (market and organisation questions always search,
 about_market, about_organisation), `always` skips the decision, `off` disables it."""
@@ -29,6 +29,9 @@ MAX_RESULTS = int(os.environ.get("WEB_SEARCH_RESULTS", "5"))
 FETCH_PAGES = int(os.environ.get("WEB_SEARCH_FETCH_PAGES", "3"))
 PAGE_CHARS = int(os.environ.get("WEB_SEARCH_PAGE_CHARS", "3000"))
 PAGE_TIMEOUT = 8
+# A page giving less text than this (video pages, ones built by JavaScript) counts as unreadable and
+# the next result's page is used instead.
+MIN_PAGE_CHARS = 500
 
 DECISION_PROMPT = """Today is {today}. Decide whether answering the question below needs a web search.
 
@@ -124,7 +127,8 @@ QUERY_PROMPT = """Today is {today}. Turn the question below into search engine k
 Do not answer it or judge whether it can be answered: only name what to look up, including
 questions about the future. Fix spelling mistakes, keep names and places. If the question refers to
 the earlier one ("it", "they", "that company"), use the name from the earlier question. Reply with
-the keywords only, no quotes.
+the keywords only, no quotes. Use only what the question names: add no other topics, events or
+years.
 
 {previous}Question: {question}
 
@@ -327,7 +331,8 @@ async def search(question: str, previous: str | None = None,
         if r.get("url") and (r.get("content") or r.get("title")):
             results.append({"title": r.get("title", ""), "url": r["url"], "content": r.get("content", ""),
                             "published": _day(r.get("publishedDate"))})
-        if len(results) >= MAX_RESULTS:
+        # Spares, for the ones whose page turns out unreadable (with_pages).
+        if len(results) >= (MAX_RESULTS * 2 if FETCH_PAGES else MAX_RESULTS):
             break
     return await with_pages(results)
 
@@ -415,23 +420,27 @@ async def _fetch_page(client: httpx.AsyncClient, url: str) -> tuple[str, str | N
 
 @tracing.traced("read_pages")
 async def with_pages(results: list[dict]) -> list[dict]:
-    """The first FETCH_PAGES results with `content` replaced by their page text (when longer than
-    the snippet) and `published` filled from the page when SearXNG had no date; a page that fails
-    or is empty keeps its snippet."""
+    """At most MAX_RESULTS of `results`, in order. Up to FETCH_PAGES of them have `content` replaced
+    by their page text (and `published` filled from the page when SearXNG had no date); when a page
+    can't be read, the next result's is tried, and results with text are kept ahead of the rest,
+    which keep their snippets."""
     if not FETCH_PAGES or not results:
-        return results
+        return results[:MAX_RESULTS]
     headers = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) laptop-backend/1.0", "Accept-Language": "en-IN,en;q=0.9"}
+    results = list(results)
+    read: dict[int, dict] = {}
+    start = 0
     async with httpx.AsyncClient(timeout=PAGE_TIMEOUT, follow_redirects=True, headers=headers) as client:
-        pages = await asyncio.gather(*(_fetch_page(client, r["url"]) for r in results[:FETCH_PAGES]))
-    out = []
-    for i, r in enumerate(results):
-        if i < len(pages):
-            text, published = pages[i]
-            r = {**r, "published": r.get("published") or published}
-            if len(text) > len(r["content"]):
-                r["content"] = text
-        out.append(r)
-    return out
+        while len(read) < FETCH_PAGES and start < len(results):
+            batch = results[start:start + FETCH_PAGES - len(read)]
+            pages = await asyncio.gather(*(_fetch_page(client, r["url"]) for r in batch))
+            for i, (r, (text, published)) in enumerate(zip(batch, pages), start=start):
+                results[i] = r = {**r, "published": r.get("published") or published}
+                if len(text) >= MIN_PAGE_CHARS and len(text) > len(r["content"]):
+                    read[i] = {**r, "content": text}
+            start += len(batch)
+    others = [i for i in range(len(results)) if i not in read][:max(MAX_RESULTS - len(read), 0)]
+    return [read.get(i, results[i]) for i in sorted([*read, *others])]
 
 
 def as_context(results: list[dict]) -> str:

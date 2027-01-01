@@ -211,6 +211,8 @@ async def rate_message(chat_id: uuid.UUID, message_id: uuid.UUID, payload: Messa
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Choose 👍 or 👎.")
     message.feedback = payload.rating
     message.feedback_comment = (payload.comment or "").strip() or None
+    if payload.rating == -1:
+        await answer_reuse.disliked(db, message.content)
     await db.commit()
     await db.refresh(message)
     asked = (await db.execute(
@@ -853,7 +855,13 @@ def _count_tokens(step, message) -> None:
         step.set_attribute("output_tokens", usage_data["output_tokens"])
 
 def _without_stray_refusal(content: str) -> str:
-    """Drops a closing "I couldn't find this…" line that the small model adds under a real answer."""
+    """Drops a closing "I couldn't find this…" that the small model adds to a real answer, on its
+    own line or after the last sentence."""
+    text = content.rstrip()
+    tail = text[-len(NO_SOURCES_REPLY):].replace("’", "'")
+    before = text[:-len(NO_SOURCES_REPLY)].rstrip()
+    if tail == NO_SOURCES_REPLY and before.endswith((".", "!", "?", "]")):
+        return before
     lines = content.rstrip().split("\n")
     if len(lines) > 1 and _no_answer(lines[-1].strip()):
         return "\n".join(lines[:-1]).rstrip()
@@ -1034,7 +1042,7 @@ async def send_message(chat_id: uuid.UUID, payload: MessageCreate, stream: bool 
         chat.title = question if len(question) <= 60 else question[:57].rstrip() + "…"
 
     first = not stored
-    reused = await answer_reuse.find(db, chat, payload.content) if first else None
+    reused = await answer_reuse.find(db, chat, payload.content, history)
 
     user_message = MessageModel(
         chat_id=chat_id,
@@ -1054,9 +1062,9 @@ async def send_message(chat_id: uuid.UUID, payload: MessageCreate, stream: bool 
             # A stopped answer is half an answer: never reused.
             complete = not _RUNNING[chat_id].cancelled()
             session.add(message)
-            if first and complete and content and not _no_answer(content):
+            if complete and content and not _no_answer(content):
                 await session.flush()
-                await answer_reuse.remember(session, chat, payload.content, message)
+                await answer_reuse.remember(session, chat, payload.content, history, message)
             await session.execute(update(UserChatModel).where(UserChatModel.id == chat_id)
                                   .values(updated_at=datetime.utcnow()))
             await session.commit()
@@ -1076,9 +1084,9 @@ async def send_message(chat_id: uuid.UUID, payload: MessageCreate, stream: bool 
     )
     db.add(assistant_message)
     chat.updated_at = datetime.utcnow()
-    if first and not _no_answer(content):
+    if not _no_answer(content):
         await db.flush()
-        await answer_reuse.remember(db, chat, payload.content, assistant_message)
+        await answer_reuse.remember(db, chat, payload.content, history, assistant_message)
     await db.commit()
     await db.refresh(assistant_message)
 
