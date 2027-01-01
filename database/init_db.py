@@ -191,3 +191,16 @@ class CollectionDocumentModel(Base):
     __tablename__ = "collection_documents"
     collection_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("collections.id", ondelete="CASCADE"), primary_key=True)
     document_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("chat_documents.id", ondelete="CASCADE"), primary_key=True)
+
+
+class AnswerCacheModel(Base):
+    """Which stored answer to reuse for a person's question (answer_reuse.py). The text stays in messages."""
+    __tablename__ = "answer_cache"
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    model_id: Mapped[str] = mapped_column(String(100), primary_key=True)
+    # sha256 of the normalised question.
+    question_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    message_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("messages.id", ondelete="CASCADE"), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    hits: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+
