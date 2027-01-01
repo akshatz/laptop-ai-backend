@@ -193,6 +193,7 @@ For a branch with two PRs, the last commit belongs to the later one.
 | `fix/old-webui-address-redirect` | `1be6cd24564c2e52ff087645cbb03f92298bc6a5` | #179 | 2027-01-01 | 2027-01-01 | Send Open WebUI's address and authentik's root to laptop-frontend |
 | `fix/compare-company-names` | `2cdc661957f3525dc752a8669b77e2808f343d34` | #180 | 2027-01-01 | 2027-01-01 | Comparisons by name, follow-ups, and an exchange dropdown (any exchange market-data serves) |
 | `fix/exchange-own-question` | `739424e9dc33e780d5d7ed385a3765a33752d3b9` | #181 | 2027-01-01 | 2027-01-01 | Exchange dropdown re-asks your own question; a company not listed on the exchange is said so |
+| `docs/roadmap-exchange` | `7997a816d8bde9097cebe74c40654a6ed04e53f0` | #182 | 2027-01-01 | 2027-01-01 | Roadmap: #179 to #181 merged, what is still open |
 <!-- deleted-branches:end -->
 
 ## Updating this list
