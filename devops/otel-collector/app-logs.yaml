@@ -1,0 +1,80 @@
+# OpenTelemetry Collector config for the `app-log-shipper` service: this repo's own app.
+# - laptop-backend: tails LOG_FILE on the laptop-backend-logs volume into OpenObserve stream
+#   `laptop_backend`. Needs LOG_FILE=/var/log/laptop-backend/app.log; LOG_LEVEL decides what is there.
+# - laptop-frontend: receives its console output from Docker's fluentd logging driver into stream
+#   `laptop_frontend`.
+extensions:
+  # Remembers how far the file has been read, so restarts don't re-send old entries.
+  file_storage:
+    directory: /var/lib/otelcol/file_storage
+
+receivers:
+  filelog/backend:
+    include: [/backend-logs/app.log]
+    start_at: beginning
+    storage: file_storage
+    # A traceback's lines belong to the entry above them.
+    multiline:
+      line_start_pattern: '^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2},\d{3} '
+    operators:
+      # logging_setup.FORMAT: "<time> <level> <logger>: <message>"; the container runs in UTC.
+      - type: regex_parser
+        regex: '^(?P<time>\S+ \S+) (?P<level>[A-Z]+) +(?P<logger>\S+): '
+        timestamp:
+          parse_from: attributes.time
+          layout: "%Y-%m-%d %H:%M:%S,%L"
+          location: UTC
+        severity:
+          parse_from: attributes.level
+          mapping:
+            warn: WARNING
+            fatal: CRITICAL
+      - type: remove
+        field: attributes.time
+
+  fluentforward/frontend:
+    endpoint: 0.0.0.0:24224
+
+processors:
+  # Docker sends the line in `log`/body; only the stream it came from is worth keeping.
+  transform/frontend:
+    error_mode: ignore
+    log_statements:
+      - context: log
+        statements:
+          - delete_matching_keys(attributes, "^(container_id|container_name|fluent\\.tag)$")
+  resource/backend:
+    attributes:
+      - key: service.name
+        value: laptop-backend
+        action: upsert
+  resource/frontend:
+    attributes:
+      - key: service.name
+        value: laptop-frontend
+        action: upsert
+  batch: {}
+
+exporters:
+  otlphttp/backend:
+    logs_endpoint: http://openobserve:5080/api/default/v1/logs
+    headers:
+      Authorization: Basic ${env:OPENOBSERVE_BASIC_AUTH}
+      stream-name: laptop_backend
+  otlphttp/frontend:
+    logs_endpoint: http://openobserve:5080/api/default/v1/logs
+    headers:
+      Authorization: Basic ${env:OPENOBSERVE_BASIC_AUTH}
+      stream-name: laptop_frontend
+
+service:
+  extensions: [file_storage]
+  pipelines:
+    logs/backend:
+      receivers: [filelog/backend]
+      processors: [resource/backend, batch]
+      exporters: [otlphttp/backend]
+    logs/frontend:
+      receivers: [fluentforward/frontend]
+      processors: [transform/frontend, resource/frontend, batch]
+      exporters: [otlphttp/frontend]

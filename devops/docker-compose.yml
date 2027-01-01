@@ -185,6 +185,30 @@ services:
     networks:
       - ai-network
 
+  # 🧩 APP LOG SHIPPER: OpenTelemetry Collector sending laptop-backend's log file and laptop-frontend's
+  # console output to OpenObserve streams "laptop_backend" and "laptop_frontend". Config:
+  # devops/otel-collector/app-logs.yaml. Read offsets persist in otelcol-app-storage.
+  app-log-shipper:
+    image: otel/opentelemetry-collector-contrib:0.161.0
+    container_name: laptop-app-log-shipper
+    restart: unless-stopped
+    # Root only so it can write read offsets to the fresh named volume.
+    user: "0:0"
+    command: ["--config=/etc/otelcol-contrib/app-logs.yaml"]
+    ports:
+      # For the Docker daemon (laptop-frontend's fluentd logging driver), not for containers.
+      - "127.0.0.1:24225:24224"
+    environment:
+      - OPENOBSERVE_BASIC_AUTH=${OPENOBSERVE_BASIC_AUTH}
+    volumes:
+      - ./otel-collector/app-logs.yaml:/etc/otelcol-contrib/app-logs.yaml:ro
+      - laptop-backend-logs:/backend-logs:ro
+      - otelcol-app-storage:/var/lib/otelcol/file_storage
+    depends_on:
+      - openobserve
+    networks:
+      - ai-network
+
   # 🔎 SEARXNG: self-hosted metasearch (Google, Bing, DuckDuckGo, … without API keys) used by Open WebUI's
   # web search. Internal only (no published port); config in devops/searxng/settings.yml.
   searxng:
@@ -862,6 +886,13 @@ services:
       context: ../laptop-frontend
     container_name: local-dev-frontend
     restart: unless-stopped
+    # Also to app-log-shipper (OpenObserve); `docker logs` still works. Async, so the app never
+    # waits for the shipper.
+    logging:
+      driver: fluentd
+      options:
+        fluentd-address: 127.0.0.1:24225
+        fluentd-async: "true"
     mem_limit: 1g
     cpus: 1.0
     ports:
@@ -903,6 +934,7 @@ volumes:
   open-webui-data:
   lgtm-data: # Preserves your Grafana dashboards, metrics, and trace histories safely
   openobserve-data: # Persists OpenObserve's logs/metrics/traces storage
+  otelcol-app-storage: # app-log-shipper's read offsets into laptop-backend's log file
   otelcol-audit-storage: # openwebui-audit-shipper's read offsets into Open WebUI's audit log
   openbao-data: # Persists sealed/unsealed OpenBao secret data across restarts
   openbao-logs: # OpenBao's audit log (audit.log)

@@ -11,6 +11,8 @@ OpenObserve (http://localhost:5080, **Logs**) collects these streams:
 | `openwebui_queries` | `openwebui-audit-shipper` | One line per chat request from the Query Log Function ([devops/open-webui/functions/query_log.py](../devops/open-webui/functions/query_log.py), enabled and **Global**): user, model, the generated search queries, source sites and chunk count. The question and the answer themselves aren't logged |
 | `ollama` | `ollama-log-shipper` | Ollama's API requests (status, duration, path) and server events. A 500 often only means the caller hung up (Stop, Regenerate, an `open-webui` restart); check Open WebUI's log before blaming Ollama |
 | `openbao_audit` | `openbao-audit-shipper` | Who read or changed which OpenBao secret path, from where, and errors such as `permission denied`. Secret values and tokens are HMAC-hashed by OpenBao |
+| `laptop_backend` | `app-log-shipper` | laptop-backend's log file (needs `LOG_FILE`; `LOG_LEVEL` decides what is in it), personal data masked |
+| `laptop_frontend` | `app-log-shipper` | laptop-frontend's console output, such as proxy errors while the backend is down; not masked |
 | `authentik_events` | `authentik-events-shipper` | Logins, failed logins, logouts, password and MFA changes (below) |
 
 ### Email alerts
