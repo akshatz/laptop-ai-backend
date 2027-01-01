@@ -7,6 +7,8 @@ pydantic-settings==2.15.0
 email-validator==2.3.0
 orjson==3.12.0
 httpx==0.28.1
+# Client for the market-data MCP server (market_data.py); the version that server runs
+mcp==1.30.0
 # File uploads to /chats/{id}/files (UploadFile needs python-multipart) and their text (file_text.py)
 python-multipart==0.0.20
 pypdf==5.1.0

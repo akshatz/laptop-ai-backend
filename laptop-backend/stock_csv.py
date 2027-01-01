@@ -6,6 +6,7 @@ import io
 import logging
 
 import httpx
+from mcp import ClientSession
 
 import market_data
 
@@ -18,28 +19,18 @@ _SYMBOL_HEADERS = ("symbol", "ticker")
 _NAME_HEADERS = ("company", "company name", "stock", "stock name", "name")
 
 
-async def _call(client: httpx.AsyncClient, tool: str, **arguments):
-    try:
-        return await market_data._call(client, tool, **arguments)
-    except httpx.HTTPStatusError as exc:
-        if exc.response.status_code != 429:
-            raise
-        await asyncio.sleep(RATE_LIMIT_WAIT)
-        return await market_data._call(client, tool, **arguments)
-
-
-async def _recommend(client: httpx.AsyncClient, symbol: str, name: str, exchange: str) -> str:
+async def _recommend(mcp: ClientSession, symbol: str, name: str, exchange: str) -> str:
     try:
         if not symbol:
             if not name:
                 return ""
-            matches = await _call(client, "search_stocks", query=name, exchange=exchange)
+            matches = await market_data._call(mcp, "search_stocks", query=name, exchange=exchange)
             # A one-item list arrives as the item itself from some MCP versions.
             matches = [matches] if isinstance(matches, dict) else matches
             if not matches:
                 return "not found"
             symbol = matches[0]["symbol"]
-        return (await _call(client, "get_recommendation", symbol=symbol, exchange=exchange))["action"]
+        return (await market_data._call(mcp, "get_recommendation", symbol=symbol, exchange=exchange))["action"]
     except Exception as exc:
         log.warning("Recommendation for %s (%s) failed: %s", symbol or name, exchange, exc)
         return "not available"
@@ -73,18 +64,36 @@ async def add_recommendations(data: bytes) -> str:
         target = len(header)
         header = header + ["recommendation"]
 
+    rows = [row + [""] * (len(header) - len(row)) for row in rows]
+
+    def cell(row, at):
+        return row[at].strip() if at is not None else ""
+
+    await _fill(rows, target, lambda row: (cell(row, symbol_at), cell(row, name_at),
+                                           cell(row, exchange_at).upper() or "NSE"))
     out = io.StringIO()
     writer = csv.writer(out)
-    writer.writerow(header)
-    async with httpx.AsyncClient(timeout=market_data.TIMEOUT, headers={
-            "Authorization": f"Bearer {market_data.API_KEY}",
-            "Accept": "application/json, text/event-stream"}) as client:
-        for row in rows:
-            row = row + [""] * (len(header) - len(row))
-
-            def cell(at):
-                return row[at].strip() if at is not None else ""
-
-            row[target] = await _recommend(client, cell(symbol_at), cell(name_at), cell(exchange_at).upper() or "NSE")
-            writer.writerow(row)
+    writer.writerows([header, *rows])
     return out.getvalue()
+
+
+async def _fill(rows: list[list[str]], target: int, stock) -> None:
+    """Sets each row's recommendation over one session, opening a new one after an HTTP error: a
+    rate limit is waited out once per row, anything else marks the row "not available"."""
+    done, waited = 0, False
+    while done < len(rows):
+        try:
+            async with market_data.session() as mcp:
+                while done < len(rows):
+                    rows[done][target] = await _recommend(mcp, *stock(rows[done]))
+                    done, waited = done + 1, False
+        except Exception as exc:
+            if done >= len(rows):
+                return
+            if isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code == 429 and not waited:
+                waited = True
+                await asyncio.sleep(RATE_LIMIT_WAIT)
+                continue
+            log.warning("Recommendation for row %d failed: %s", done + 1, exc)
+            rows[done][target] = "not available"
+            done, waited = done + 1, False

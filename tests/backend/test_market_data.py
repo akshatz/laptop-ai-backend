@@ -7,6 +7,7 @@ import pytest
 import answer_chart
 import chart_figures
 import market_data
+import mcp_mock
 import routers.chats
 import web_search
 
@@ -52,7 +53,7 @@ def _server(monkeypatch, handler):
     monkeypatch.setattr(market_data, "API_KEY", "key")
     real = httpx.AsyncClient
     monkeypatch.setattr(market_data.httpx, "AsyncClient",
-                        lambda **kw: real(transport=httpx.MockTransport(handler), **kw))
+                        lambda **kw: real(transport=mcp_mock.transport(handler), **kw))
 
 
 def _reply(value):
