@@ -3,7 +3,9 @@ from urllib.parse import parse_qs, urlparse
 import uuid
 
 import pytest
+from sqlalchemy import select
 
+import models
 import sessions
 from routers import sso
 
@@ -189,3 +191,14 @@ async def test_me_says_when_to_sign_out_and_never_for_admins(client, signed_in, 
         (await session.get(models.UserModel, uuid.UUID(signed_in))).role = "admin"
         await session.commit()
     assert (await client.get("/auth/me")).json()["idle_signout_minutes"] == 0
+
+
+async def test_signing_in_again_replaces_the_browsers_session(client, userinfo, session_maker):
+    for _ in range(2):
+        query, _response = await start_login(client)
+        await client.get("/auth/callback", params={"code": "abc", "state": query["state"][0]})
+
+    async with session_maker() as db:
+        rows = (await db.execute(select(models.UserSessionModel))).scalars().all()
+    assert sorted(row.ended_at is None for row in rows) == [False, True]
+    assert (await client.get("/auth/me")).status_code == 200

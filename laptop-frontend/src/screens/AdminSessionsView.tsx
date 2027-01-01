@@ -41,8 +41,11 @@ export default function AdminSessionsView({ onError }: Props) {
     return () => clearInterval(timer);
   }, []);
 
-  const people = new Set((sessions ?? []).map(s => s.user_id)).size;
-  const activeNow = new Set((sessions ?? []).filter(s => s.active_now).map(s => s.user_id)).size;
+  // One card per person; the list arrives most recently seen first, so each starts with their latest.
+  const byPerson = new Map<string, SignedInSession[]>();
+  for (const s of sessions ?? []) byPerson.set(s.user_id, [...(byPerson.get(s.user_id) ?? []), s]);
+  const people = [...byPerson.values()];
+  const activeNow = people.filter(list => list.some(s => s.active_now)).length;
 
   return (
     <section className="documents library">
@@ -54,26 +57,32 @@ export default function AdminSessionsView({ onError }: Props) {
       {sessions === null ? <p className="muted">Loading…</p> : (
         <>
           <div className="tiles">
-            <div className="tile"><span>Signed in</span><strong>{people}</strong><small>{sessions.length} session{sessions.length === 1 ? '' : 's'}</small></div>
+            <div className="tile"><span>Signed in</span><strong>{people.length}</strong><small>{sessions.length} session{sessions.length === 1 ? '' : 's'}</small></div>
             <div className="tile"><span>Active now</span><strong>{activeNow}</strong><small>seen in the last 5 min</small></div>
           </div>
           {sessions.length === 0 ? <p className="muted">Nobody is signed in.</p> : (
             <div className="doc-cards sessions">
-              {sessions.map(s => (
-                <article key={s.id} className="doc-card">
-                  <div className="doc-card-top">
-                    <strong className="session-name">{s.name}{s.is_you && <span className="muted"> (you)</span>}</strong>
-                    <span className={'chip ' + (s.active_now ? 'ready' : '')}>{s.active_now ? '● Active now' : 'Idle'}</span>
-                  </div>
-                  <span className="muted session-email">{s.email}{s.role === 'admin' ? ' · admin' : ''}</span>
-                  <dl className="doc-card-meta">
-                    <dt>Signed in</dt><dd><time dateTime={s.signed_in_at}>{stamp(s.signed_in_at)}</time> <span className="muted">({ago(s.signed_in_at, loadedAt)})</span></dd>
-                    <dt>Last seen</dt><dd><time dateTime={s.last_seen_at}>{stamp(s.last_seen_at)}</time> <span className="muted">({ago(s.last_seen_at, loadedAt)})</span></dd>
-                    <dt>Expires</dt><dd><time dateTime={s.expires_at}>{stamp(s.expires_at)}</time></dd>
-                    <dt>Device</dt><dd title={s.user_agent ?? undefined}>{device(s.user_agent)}</dd>
-                  </dl>
-                </article>
-              ))}
+              {people.map(list => {
+                const [person] = list;
+                const active = list.some(s => s.active_now);
+                return (
+                  <article key={person.user_id} className="doc-card">
+                    <div className="doc-card-top">
+                      <strong className="session-name">{person.name}{person.is_you && <span className="muted"> (you)</span>}</strong>
+                      <span className={'chip ' + (active ? 'ready' : '')}>{active ? '● Active now' : 'Idle'}</span>
+                    </div>
+                    <span className="muted session-email">{person.email}{person.role === 'admin' ? ' · admin' : ''}</span>
+                    {list.map(s => (
+                      <dl key={s.id} className="doc-card-meta">
+                        <dt>Device</dt><dd title={s.user_agent ?? undefined}>{device(s.user_agent)}</dd>
+                        <dt>Signed in</dt><dd><time dateTime={s.signed_in_at}>{stamp(s.signed_in_at)}</time> <span className="muted">({ago(s.signed_in_at, loadedAt)})</span></dd>
+                        <dt>Last seen</dt><dd><time dateTime={s.last_seen_at}>{stamp(s.last_seen_at)}</time> <span className="muted">({ago(s.last_seen_at, loadedAt)})</span></dd>
+                        <dt>Expires</dt><dd><time dateTime={s.expires_at}>{stamp(s.expires_at)}</time></dd>
+                      </dl>
+                    ))}
+                  </article>
+                );
+              })}
             </div>
           )}
           <p className="muted library-count">Sign-ins from before this list existed show up after that person signs in again.</p>

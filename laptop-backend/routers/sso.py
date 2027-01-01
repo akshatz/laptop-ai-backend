@@ -197,6 +197,8 @@ async def callback(request: Request, code: str = "", state: str = "", error: str
         return RedirectResponse(f"{origin}/?signin=deactivated", status_code=302)
 
     response = RedirectResponse(f"{origin}/", status_code=302)
+    # Signing in again from the same browser replaces its session; it isn't left listed as a second one.
+    await end_session(db, request.cookies.get(SESSION_COOKIE))
     cookie = await start_session(db, user.id, request.headers.get("user-agent"))
     _set_cookie(response, request, SESSION_COOKIE, cookie, SESSION_MAX_AGE)
     response.delete_cookie(STATE_COOKIE, path="/")
