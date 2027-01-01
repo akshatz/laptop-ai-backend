@@ -4,7 +4,7 @@ Guidance for Claude Code when working in this repository.
 
 ## What this is
 
-A personal laptop AI dev stack for family/friends, orchestrated via `devops/docker-compose.yml`: PostgreSQL, Ollama, Open WebUI, Milvus (with etcd + MinIO), OpenObserve (Grafana LGTM and Passbolt are opt-in profiles), OpenBao (secrets), authentik (SSO + TOTP) and a custom FastAPI backend + React frontend.
+A personal laptop AI dev stack for family/friends, orchestrated via `devops/docker-compose.yml`: PostgreSQL, Ollama, Open WebUI, Milvus (with etcd + MinIO), OpenObserve (Open WebUI, being retired, Grafana LGTM and Passbolt are opt-in profiles), OpenBao (secrets), authentik (SSO + TOTP) and a custom FastAPI backend + React frontend.
 
 ## Read before you change something
 
