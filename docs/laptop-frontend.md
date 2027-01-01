@@ -108,3 +108,5 @@ npm run build      # type-check + production build into dist/
 
 Dependencies are pinned to exact versions in `package.json`, with `package-lock.json` committed. CI's Build check builds the image and runs `npm run build` in it (`frontend-build` job), which fails on type errors.
 \n## My usage and KPI\n\n**📈 My usage** shows your own counts for the last 7, 30, 90 or 365 days: questions, chats, web searches, documents, answers not given, regenerations and ratings, by day and model. Admins also have **🎯 KPI**: the same totals for everyone, with active users. Neither shows questions, answers or names. Response times are not recorded.\n
+**Price chart**: under the latest answer that cites market data, one chart per stock (none for indices or exchange rates): **1D** (every 5 minutes, needs market-data's `get_intraday`), 5D, 1M, 3M, 6M, YTD, 1Y and 5Y, from `GET /market/history` (`PriceChart.tsx`).
+With two or three stocks, a first chart compares them as percent change (`CompareChart.tsx`, 1M to start). laptop-backend keeps a fetched range for a minute.
