@@ -10,6 +10,7 @@ import json
 import logging
 import os
 import re
+from urllib.parse import quote_plus
 from time import monotonic
 from contextlib import asynccontextmanager
 from datetime import date, datetime, time, timedelta, timezone
@@ -97,6 +98,23 @@ def asked_exchange(text: str) -> str | None:
 
 def _exchange(text: str) -> str:
     return asked_exchange(text) or "NSE"
+
+
+_EXCHANGE_LABELS = {"US": "the US market", "NSE": "NSE", "BSE": "BSE", "LSE": "LSE", "XETRA": "Xetra",
+                    "HONGKONG": "Hong Kong"}
+
+
+def _not_listed(names: list[str], exchange: str) -> dict:
+    """Said outright when the exchange was asked for by name and the company has nothing there: the
+    answer is this note, not web pages about something else. The URL carries the exchange, so that
+    the chat's exchange dropdown still shows where we looked."""
+    where = _EXCHANGE_LABELS.get(exchange, exchange.title())
+    who = ", ".join(names)
+    return {"title": f"Market data: {who} (not listed on {where})",
+            "url": f"https://finance.yahoo.com/lookup?s={quote_plus(who)}&exchange={exchange}",
+            "content": f"No market data for {who} on {where}: it may not be listed there, or under another name. "
+                       "Try another exchange.",
+            "company": None}
 
 
 def price_label(day: str, exchange: str, now: datetime | None = None) -> str:
@@ -517,6 +535,7 @@ async def lookup(question: str, previous: str | None = None) -> list[dict]:
                 # A one-item list arrives as the item itself from some MCP versions.
                 matches = [matches] if isinstance(matches, dict) else matches
                 names = [matches[0]["symbol"]] if matches else []
+                unknown = [] if matches else [company]
             outlook = web_search.is_outlook(question)
             found = await asyncio.gather(*(_source(mcp, s, exchange, outlook, asked_date(question), history_period(question),
                                                    asks_day_range(question),
@@ -531,6 +550,10 @@ async def lookup(question: str, previous: str | None = None) -> list[dict]:
     except Exception as exc:
         log.warning("Market data lookup failed: %s", exc)
         return []
+    if not any(found):
+        absent = unknown + [s for s in names if s not in unknown]
+        if absent and asked_exchange(question):
+            return [_not_listed(absent, exchange)]
     return [source for source in found if source]
 
 

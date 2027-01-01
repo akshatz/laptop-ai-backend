@@ -228,6 +228,23 @@ async def test_the_exchange_picked_in_the_chat_is_where_the_stocks_are_looked_up
     assert not [e for q, e in searched if e == "NSE"]
 
 
+async def test_a_company_not_listed_on_the_exchange_asked_for_is_said_so(monkeypatch):
+    def handler(request):
+        params = json.loads(request.content)["params"]
+        assert params["name"] == "search_stocks" and params["arguments"]["exchange"] == "LSE"
+        return _reply([])
+
+    _server(monkeypatch, handler)
+    [source] = await market_data.lookup("What is the share price of Tata Consultancy Services on LSE?")
+
+    assert source["title"] == "Market data: Tata Consultancy Services (not listed on LSE)"
+    assert source["content"].startswith("No market data for Tata Consultancy Services on LSE")
+    assert "exchange=LSE" in source["url"] and "/quote/" not in source["url"]   # no chart for it
+    assert market_data.is_enough("What is the share price of Tata Consultancy Services on LSE?")
+    # No exchange named: nothing said here, the web search may know the company.
+    assert await market_data.lookup("What is the share price of Tata Consultancy Services?") == []
+
+
 def test_the_exchange_is_read_however_it_is_typed():
     assert market_data._exchange("On bSE what was the change of TCS?") == "BSE"
     assert market_data._exchange("TCS on BSE") == "BSE" and market_data._exchange("TCS price") == "NSE"

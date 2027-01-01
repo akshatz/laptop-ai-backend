@@ -870,7 +870,8 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
                       <div className="bubble">{(t => (m.role === 'assistant' ? <Markdown text={t} sources={shown.web_sources ?? m.web_sources} /> : t))(m.id && m.id === regenerating && (partial || shown.content === STOPPED) ? partial : shown.content)}</div>
                     )}
                     {latest && m.role === 'assistant' && !(m.id && m.id === regenerating)
-                      && <ExchangeSelect sources={m.web_sources ?? []} disabled={busy} onPick={ask} />}
+                      && <ExchangeSelect sources={m.web_sources ?? []} disabled={busy} onPick={ask}
+                        question={messages.slice(0, i).reverse().find(x => x.role === 'user')?.content ?? ''} />}
                     {latest && m.chart && !(m.id === regenerating && partial) && quoteSymbols(m.web_sources ?? []).length < 2
                       && <AnswerChartView chart={m.chart} />}
                     {latest && m.role === 'assistant' && !(m.id && m.id === regenerating)
