@@ -8,6 +8,7 @@ from langchain_core.documents import Document
 import answer_chart
 import chart_figures
 import market_data
+from routers import chats
 import mcp_mock
 import routers.chats
 import web_search
@@ -117,6 +118,13 @@ async def test_a_will_it_rise_question_gets_no_buy_label(monkeypatch):
 
     assert "426.90" in source["content"] and "BUY" not in source["content"]
     assert not market_data.is_enough(question)  # forecasts are searched for too
+
+
+def test_the_price_is_the_last_line_of_a_direction_answer():
+    head, tail = chats._trend_and_price([{"content": "BEL closing price on 2027-01-01: 404.75.\nRSI is 36."}])
+
+    assert head == "**Trend (from the market data)**\n\nRSI is 36. [1]\n\n"
+    assert tail.strip() == "BEL closing price on 2027-01-01: 404.75. [1]"
 
 
 async def test_a_failing_server_gives_nothing(monkeypatch):

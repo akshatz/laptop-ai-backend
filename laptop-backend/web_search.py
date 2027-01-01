@@ -224,10 +224,10 @@ _DIRECTION = re.compile(r"\b(?:will|going to|expected to)\b[^?!]{0,80}?\b(?:rise
 
 # For those: an analysis of the evidence, not a yes or no and not just a list of targets.
 DIRECTION_HINT = ("\n\n(Don't answer yes or no and don't refuse: nobody knows the future. Analyse what the "
-                  "sources show, under these headings: Trend (from the market data), What could push it up, "
-                  "What could pull it down, Analyst views (each target with its year). End with a short "
+                  "sources show, under these headings: What could push it up, What could pull it down, Analyst views (each target with its year). End with a short "
                   "summary of which way the evidence leans and how unsure that is. Cite source numbers "
-                  "like [1]. Use only the sources. No buy or sell advice. No graph.)")
+                  "like [1]. Use only the sources. The trend and the current price are added for you: don't "
+                  "write them. No buy or sell advice. No graph.)")
 
 
 def asks_direction(question: str) -> bool:

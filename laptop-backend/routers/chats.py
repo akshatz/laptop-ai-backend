@@ -706,9 +706,6 @@ def _history(messages: list) -> list:
 
 REPEAT_RETRY_PENALTY = 1.3
 
-NOBODY_KNOWS_REPLY = "Nobody can know whether a price will rise or fall. Here is what the evidence shows."
-
-
 @tracing.traced("answer")
 async def _generate(*args, **kwargs) -> tuple[str, bool, list[dict]]:
     """_write_answer as one trace, with the answer on it."""
@@ -824,8 +821,9 @@ async def _write_answer(chat: UserChatModel, question: str, history: list,
     # Forecast and news answers start with the real price, whatever the model makes of the pages,
     # so a wrong estimate is easy to spot.
     head = "".join(f"{r['content'].splitlines()[0]} [{i}]\n\n" for i, r in enumerate(market, start=1))
+    tail = ""
     if market and web_search.asks_direction(question):
-        head = f"{NOBODY_KNOWS_REPLY}\n\n{head}"
+        head, tail = _trend_and_price(market)
     try:
         with tracing.span("llm", model=chat.model_id) as step:
             if on_token is None:
@@ -843,6 +841,8 @@ async def _write_answer(chat: UserChatModel, question: str, history: list,
                             step.add_event("first_token")
                         content += chunk.content
                         on_token(chunk.content)
+                if tail:
+                    on_token(tail)
     except Exception as exc:
         failed = HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
@@ -859,7 +859,20 @@ async def _write_answer(chat: UserChatModel, question: str, history: list,
         except Exception:
             raise failed
 
-    return head + _without_stray_refusal(content), web_searched, web_results
+    return head + _without_stray_refusal(content) + tail, web_searched, web_results
+
+def _trend_and_price(market: list[dict]) -> tuple[str, str]:
+    """What opens and closes an "is it going to rise" answer: the trend, and the price as the last
+    line. Both are the market data's own words: the model mixed up the figures."""
+    trend, prices = [], []
+    for i, source in enumerate(market, start=1):
+        lines = source["content"].splitlines()
+        at = next((n for n, line in enumerate(lines) if " price on " in line), 0)
+        prices.append(f"{lines[at]} [{i}]")
+        trend += [f"{line} [{i}]" for line in lines[at + 1:]]
+    head = "**Trend (from the market data)**\n\n" + "\n\n".join(trend) + "\n\n" if trend else ""
+    return head, "\n\n" + "\n\n".join(prices)
+
 
 def _count_tokens(step, message) -> None:
     """Token counts, where the model reports them (Ollama does, on the last streamed piece)."""
