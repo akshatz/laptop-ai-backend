@@ -168,4 +168,4 @@ Note: OpenBao starts **sealed** after every container restart or host reboot —
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+This is a personal project, built on my own time and equipment. It isn't affiliated with any employer and contains no employer code, data or branding. Released under the MIT license. See [LICENSE](LICENSE).
