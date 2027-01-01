@@ -44,11 +44,11 @@ Steps 1–4 are the core switch (family can move over after 22 Nov); 9–10 may 
 
 ### Added 2027-01-01, outside the table
 
-Merged: market-data's logs in OpenObserve (#172); "closing price" and day high/low answered from market data (#173); "will it rise or fall" questions analysed instead of labelled BUY (#174); price charts (1D to 5Y), percent comparison of two or three stocks, and "X vs Y" answered from market data (#175); collection picker removed from the message box, and a "This window" tag in Signed-in users (#177).
+Merged: market-data's logs in OpenObserve (#172); "closing price" and day high/low answered from market data (#173); "will it rise or fall" questions analysed instead of labelled BUY (#174); price charts (1D to 5Y), percent comparison of two or three stocks, and "X vs Y" answered from market data (#175); collection picker removed from the message box, and a "This window" tag in Signed-in users (#177); `:8444` and authentik's root redirecting to laptop-frontend, and the family guide for Tailscale (#179); "A vs B vs C" comparisons looked up by ticker or company name, "bSE" read as BSE, "recommendation for them" follow-ups answered from market data with each stock's signal, follow-ups that look back to the last question naming a stock, and an **Exchange dropdown** above the charts for every exchange market-data serves (#180); the dropdown re-asking the user's own question, and a "not listed on that exchange" answer instead of unrelated web pages (#181).
 
 Done on this laptop, not in git: Tailscale installed and `OPEN_WEBUI_HOST` switched to its address (2027-01-01), so the app works from outside home for devices on the same Tailscale account. Still to do: test from a phone on mobile data, OpenBao's sign-in address, HTTPS for laptop-frontend, 2FA.
 
-Open: `:8444` and authentik's root redirecting to laptop-frontend (#179); opt-in `openwebui` profile (#171); backup script (#169); GPU override (#117).
+Open: opt-in `openwebui` profile (#171); backup script (#169); GPU override (#117). Not yet tried in a browser: the Exchange dropdown (#180, #181).
 
 ### Before relying on it (production)
 
@@ -59,7 +59,11 @@ Open: `:8444` and authentik's root redirecting to laptop-frontend (#179); opt-in
 
 ### Known bugs (found by reading #175, not reproduced)
 
-- "X vs Y" with two capitalised words that are not stocks may be looked up as tickers.
+- "X vs Y" with two capitalised words that are not stocks may be looked up as tickers. Names typed in mixed case are now searched by name and only a close match is taken; words typed in capitals are still taken as tickers.
+- A "vs" question with no price word and no capitalised ticker ("Tata Motors vs Reliance") is not looked up.
+- A bare word with no price word ("SGPT") is not looked up as a stock.
+- LTIM has no data in market-data on NSE or BSE (renamed or delisted; not checked). "LTM" on the US market is LATAM Airlines.
+- Only prices on NSE and BSE are shown with a currency sign; other exchanges show the bare number.
 - A 1D comparison of stocks from different time zones mixes up the time axis.
 - One stock's failed fetch hides the whole comparison chart.
 - Web-only stock answers can contain made-up facts.
