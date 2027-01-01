@@ -44,11 +44,11 @@ Steps 1–4 are the core switch (family can move over after 22 Nov); 9–10 may 
 
 ### Added 2027-01-01, outside the table
 
-Merged: market-data's logs in OpenObserve (#172); "closing price" and day high/low answered from market data (#173); "will it rise or fall" questions analysed instead of labelled BUY (#174); price charts (1D to 5Y), percent comparison of two or three stocks, and "X vs Y" answered from market data (#175); collection picker removed from the message box, and a "This window" tag in Signed-in users (#177); `:8444` and authentik's root redirecting to laptop-frontend, and the family guide for Tailscale (#179); "A vs B vs C" comparisons looked up by ticker or company name, "bSE" read as BSE, "recommendation for them" follow-ups answered from market data with each stock's signal, follow-ups that look back to the last question naming a stock, and an **Exchange dropdown** above the charts for every exchange market-data serves (#180); the dropdown re-asking the user's own question, and a "not listed on that exchange" answer instead of unrelated web pages (#181).
+Merged: market-data's logs in OpenObserve (#172); "closing price" and day high/low answered from market data (#173); "will it rise or fall" questions analysed instead of labelled BUY (#174); price charts (1D to 5Y), percent comparison of two or three stocks, and "X vs Y" answered from market data (#175); collection picker removed from the message box, and a "This window" tag in Signed-in users (#177); `:8444` and authentik's root redirecting to laptop-frontend, and the family guide for Tailscale (#179); "A vs B vs C" comparisons looked up by ticker or company name, "bSE" read as BSE, "recommendation for them" follow-ups answered from market data with each stock's signal, follow-ups that look back to the last question naming a stock, and an **Exchange dropdown** above the charts for every exchange market-data serves (#180); the dropdown re-asking the user's own question, and a "not listed on that exchange" answer instead of unrelated web pages (#181); this roadmap (#178, #182); the README's note that this is a personal project independent of any employer (#184).
 
 Done on this laptop, not in git: Tailscale installed and `OPEN_WEBUI_HOST` switched to its address (2027-01-01), so the app works from outside home for devices on the same Tailscale account. Still to do: test from a phone on mobile data, OpenBao's sign-in address, HTTPS for laptop-frontend, 2FA.
 
-Open: opt-in `openwebui` profile (#171); backup script (#169); GPU override (#117). Not yet tried in a browser: the Exchange dropdown (#180, #181).
+Open: the license table `docs/licenses.md`, linked from the README (#185); opt-in `openwebui` profile (#171); backup script (#169); GPU override (#117). Not yet tried in a browser: the Exchange dropdown (#180, #181).
 
 ### Before relying on it (production)
 
@@ -56,6 +56,8 @@ Open: opt-in `openwebui` profile (#171); backup script (#169); GPU override (#11
 2. Require 2FA (`AUTHENTIK_MFA_REQUIRED=true`).
 3. Private access from outside home: Tailscale is installed and the stack uses its address; still to do: test sign-in from a phone on mobile data, and HTTPS for laptop-frontend.
 4. Serve a built frontend instead of Vite's development server.
+5. Licenses, if it is to be a product (see `docs/licenses.md`): a licensed price-data provider instead of Yahoo Finance through `yfinance` (personal use only), a decision on Open WebUI, authentik's enterprise features, MinIO and the AGPL services (SearXNG, OpenObserve, Grafana's stack, Passbolt), the Gemma and Llama terms, and a license scanner in CI for the dependencies of dependencies.
+6. Whether showing BUY / HOLD / SELL signals to paying users counts as investment advice where they live.
 
 ### Known bugs (found by reading #175, not reproduced)
 
