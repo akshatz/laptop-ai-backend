@@ -254,7 +254,8 @@ async def _movement(mcp: ClientSession, quote: dict, symbol: str, exchange: str,
 
 async def _source(mcp: ClientSession, symbol: str, exchange: str, outlook: bool,
                   day: date | None = None, period: tuple[str, str] | None = None,
-                  day_range: bool = False) -> dict | None:
+                  day_range: bool = False,
+                  direction: bool = False) -> dict | None:
     try:
         quote = await _call(mcp, "get_quote", symbol=symbol, exchange=exchange)
     except Exception as exc:
@@ -276,7 +277,10 @@ async def _source(mcp: ClientSession, symbol: str, exchange: str, outlook: bool,
             log.warning("Market data range for %s failed: %s", symbol, exc)
     try:
         signal = await _call(mcp, "get_recommendation", symbol=symbol, exchange=exchange)
-        lines.append(f"{signal['text']} {signal['note']}")
+        if direction:  # a BUY label would read as "yes, it will rise": keep the observations without it
+            lines.append(re.sub(r"\b(?:BUY|HOLD|SELL):\s*", "", signal["text"]))
+        else:
+            lines.append(f"{signal['text']} {signal['note']}")
         if outlook:
             history = await _call(mcp, "get_price_history", symbol=symbol, period="5y", exchange=exchange)
             years = {point["date"][:4]: point for point in history}  # each year's last close
@@ -361,7 +365,7 @@ async def lookup(question: str, previous: str | None = None) -> list[dict]:
                 names = [matches[0]["symbol"]] if matches else []
             outlook = web_search.is_outlook(question)
             found = await asyncio.gather(*(_source(mcp, s, exchange, outlook, asked_date(question), history_period(question),
-                                                   asks_day_range(question))
+                                                   asks_day_range(question), web_search.asks_direction(question))
                                            for s in names))
     except Exception as exc:
         log.warning("Market data lookup failed: %s", exc)

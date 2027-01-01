@@ -706,6 +706,9 @@ def _history(messages: list) -> list:
 
 REPEAT_RETRY_PENALTY = 1.3
 
+NOBODY_KNOWS_REPLY = "Nobody can know whether a price will rise or fall. Here is what the evidence shows."
+
+
 @tracing.traced("answer")
 async def _generate(*args, **kwargs) -> tuple[str, bool, list[dict]]:
     """_write_answer as one trace, with the answer on it."""
@@ -810,13 +813,19 @@ async def _write_answer(chat: UserChatModel, question: str, history: list,
     on_status(f"Reading {len(web_results)} web sources and writing the answer…" if web_results
               else "Writing the answer…")
     chain = chat_service.build_rag_chat_chain(chat.model_id, sources_only=strict)
-    asked = question + web_search.OUTLOOK_HINT if web_results and web_search.is_outlook(question) else question
+    asked = question
+    if web_results and web_search.asks_direction(question):
+        asked += web_search.DIRECTION_HINT
+    elif web_results and web_search.is_outlook(question):
+        asked += web_search.OUTLOOK_HINT
     if answer_chart.wants_chart(question):
         asked += answer_chart.CHART_HINT
     inputs = {"history": history, "input": asked, "context": context, "today": date.today().isoformat()}
     # Forecast and news answers start with the real price, whatever the model makes of the pages,
     # so a wrong estimate is easy to spot.
     head = "".join(f"{r['content'].splitlines()[0]} [{i}]\n\n" for i, r in enumerate(market, start=1))
+    if market and web_search.asks_direction(question):
+        head = f"{NOBODY_KNOWS_REPLY}\n\n{head}"
     try:
         with tracing.span("llm", model=chat.model_id) as step:
             if on_token is None:

@@ -216,8 +216,26 @@ OUTLOOK_HINT = ("\n\n(Nobody knows the future, so don't refuse for that reason. 
                 "they are other people's estimates. No graph is needed.)")
 
 
+# "Will BEL keep rising?", "is the Sensex going to fall?": asks where a price is headed.
+_DIRECTION = re.compile(r"\b(?:will|going to|expected to)\b[^?!]{0,80}?\b(?:rise|rising|fall|falling|"
+                        r"go(?:ing)? (?:up|down|higher|lower)|increase|decrease|drop|crash|rally|recover)\b",
+                        re.IGNORECASE)
+
+
+# For those: an analysis of the evidence, not a yes or no and not just a list of targets.
+DIRECTION_HINT = ("\n\n(Don't answer yes or no and don't refuse: nobody knows the future. Analyse what the "
+                  "sources show, under these headings: Trend (from the market data), What could push it up, "
+                  "What could pull it down, Analyst views (each target with its year). End with a short "
+                  "summary of which way the evidence leans and how unsure that is. Cite source numbers "
+                  "like [1]. Use only the sources. No buy or sell advice. No graph.)")
+
+
+def asks_direction(question: str) -> bool:
+    return bool(_DIRECTION.search(question))
+
+
 def is_outlook(question: str) -> bool:
-    return bool(_OUTLOOK.search(question))
+    return bool(_OUTLOOK.search(question)) or asks_direction(question)
 
 
 # Words that say what kind of answer is wanted, not what it is about: a result needn't contain them.
