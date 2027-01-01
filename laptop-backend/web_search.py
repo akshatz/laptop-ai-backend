@@ -18,6 +18,7 @@ from html.parser import HTMLParser
 import httpx
 import tracing
 
+import guardrails
 from chat_service import DEFAULT_CHAT_MODEL, OLLAMA_BASE_URL
 
 WEB_SEARCH = os.environ.get("WEB_SEARCH", "auto").lower()
@@ -446,8 +447,8 @@ async def with_pages(results: list[dict]) -> list[dict]:
 def as_context(results: list[dict]) -> str:
     """Numbered sources, each with its publish date so the model can tell old figures from today's."""
     return "\n\n".join(
-        f"[{i}] {r['title']} ({r['url']}) — "
+        f"[{i}] {guardrails.screen(r['title'])} ({r['url']}) — "
         + (f"published {r['published']}" if r.get("published") else "publish date unknown")
-        + f"\n{r['content']}"
+        + f"\n{guardrails.screen(r['content'])}"
         for i, r in enumerate(results, start=1)
     )

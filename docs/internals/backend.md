@@ -22,3 +22,7 @@ Notes for working on this area, moved from CLAUDE.md.
 ## Market data (2026-12-28)
 
 `market_data.py` picks the MCP tool itself (no model tool calling yet; ROADMAP step 5 still needs evals for that). It posts `tools/call` straight to the stateless server, so no MCP client dependency. Sources are merged into `web_results`, and `web_searched` is true when only market data was used.
+
+## Guardrails (2027-01-01)
+
+`guardrails.py`: `screen()` runs in `web_search.as_context`, so it covers fresh results, saved `web_pages` and the research agent; document chunks aren't screened. `redact()` runs in the log formatter (tracebacks included), on uvicorn's access-line arguments and in `tracing.add_text`. A new path that puts outside text in a prompt, or text in a log or span some other way, needs the call too.
