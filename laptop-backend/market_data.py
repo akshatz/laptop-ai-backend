@@ -133,7 +133,7 @@ def symbols(question: str) -> list[str]:
 
 _VS = re.compile(r"\bvs\b\.?|\bversus\b", re.IGNORECASE)
 _AROUND_ITEM = _QUESTION_WORDS | {"compare", "and", "or", "stock", "stocks", "share", "shares", "price", "prices",
-                                  "performance", "chart", "graph", "closing", "now"}
+                                  "performance", "chart", "graph", "closing", "now", "change", "changes", "changed", "move", "moved"}
 
 
 def _as_symbol(item: str) -> str | None:

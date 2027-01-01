@@ -196,6 +196,7 @@ def test_the_items_of_a_vs_question():
     items = market_data.compared_items
     assert items("TCS vs LTIM vs Techm") == ["TCS", "LTIM", "Techm"]
     assert items("What is INFY vs LTI ?") == ["INFY", "LTI"]
+    assert items("On bSE what was the change of LTIM vs TCS vs techm?") == ["LTIM", "TCS", "techm"]
     assert items("How does Tata Motors vs Reliance stock price look today?") == ["Tata Motors", "Reliance"]
     assert items("Nifty versus Sensex") == ["Nifty", "Sensex"]
     # Not stock questions, or nothing to say what is a name.
