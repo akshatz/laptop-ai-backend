@@ -1,4 +1,5 @@
 import models
+import usage
 
 
 async def ask(client, chat_id, text):
@@ -35,3 +36,18 @@ async def test_counts_are_my_own_and_the_kpi_page_has_everyones(
             await session.commit()
         everyone = (await other.get("/admin/kpi?days=7")).json()
         assert (everyone["questions"], everyone["active_users"], everyone["days"]) == (3, 2, 7)
+
+
+async def test_a_model_with_and_without_its_latest_tag_is_one_row(session_maker):
+    async with session_maker() as db:
+        user = models.UserModel(email="m@example.com", name="M", password_hash="!")
+        db.add(user)
+        await db.flush()
+        for model_id in ("fast-ai", "fast-ai:latest"):
+            chat = models.UserChatModel(user_id=user.id, title="t", model_id=model_id)
+            db.add(chat)
+            await db.flush()
+            db.add(models.MessageModel(chat_id=chat.id, user_id=user.id, role="assistant", content="a"))
+        await db.commit()
+        report = await usage.report(db, 30, user.id)
+    assert [(m.model_id, m.answers) for m in report.by_model] == [("fast-ai", 2)]
