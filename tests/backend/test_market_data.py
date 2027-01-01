@@ -199,6 +199,7 @@ def test_the_items_of_a_vs_question():
     assert items("On bSE what was the change of LTIM vs TCS vs techm?") == ["LTIM", "TCS", "techm"]
     assert items("How does Tata Motors vs Reliance stock price look today?") == ["Tata Motors", "Reliance"]
     assert items("Nifty versus Sensex") == ["Nifty", "Sensex"]
+    assert items("Recommendation for TCS vs INFY?") == ["TCS", "INFY"]
     # Not stock questions, or nothing to say what is a name.
     assert items("Python vs Java") == [] and items("TCS VS INFY") == [] and items("TCS stock price") == []
 
@@ -230,6 +231,24 @@ async def test_a_compared_company_is_found_by_name(monkeypatch):
     assert "No market data for LTIM (NSE)" in text
     assert "HOLD" not in text and "BUY" not in text  # a label per stock would read as advice
     assert market_data.is_enough("TCS vs LTIM vs Techm")
+
+
+async def test_a_recommendation_follow_up_keeps_the_signal_of_each_stock(monkeypatch):
+    def handler(request):
+        params = json.loads(request.content)["params"]
+        symbol = params["arguments"].get("symbol")
+        return _reply({
+            "get_quote": {"symbol": f"{symbol}.NS", "name": f"{symbol} Limited", "date": "2027-01-01", "close": 100.0},
+            "get_recommendation": {"text": "HOLD: flat.", "note": "Not investment advice."},
+        }[params["name"]])
+
+    _server(monkeypatch, handler)
+    sources = await market_data.lookup("What are the recommendation for 3 of them?", "TCS vs INFY vs BEL price")
+    text = " ".join(source["content"] for source in sources)
+
+    assert len(sources) == 3 and text.count("HOLD: flat.") == 3   # asked for, so each keeps its signal
+    [plain, *_] = await market_data.lookup("TCS vs INFY price")
+    assert "HOLD" not in plain["content"]
 
 
 async def test_a_loose_name_match_is_not_taken_for_the_company(monkeypatch):

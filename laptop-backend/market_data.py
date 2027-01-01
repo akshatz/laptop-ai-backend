@@ -28,7 +28,7 @@ TIMEOUT = 20
 MAX_SYMBOLS = 3
 
 _INTENT = re.compile(
-    r"\b(share price|stock price|closing price|price of|quote|shares?|stock|buy|sell|hold|invest|outlook|forecast|"
+    r"\b(share price|stock price|closing price|price of|quote|shares?|stock|buy|sell|hold|invest|recommend\w*|outlook|forecast|"
     r"predict(ion)?|target|perform(ance|ing)?|trading at|worth per share|ka bhaa?v|next (few |\d+ )?years?|sensex|nifty|"
     r"(?:today|day|intraday)(?:['’]s)? (?:high|low)|(?:high|low) today)\b",
     re.IGNORECASE)
@@ -133,7 +133,9 @@ def symbols(question: str) -> list[str]:
 
 _VS = re.compile(r"\bvs\b\.?|\bversus\b", re.IGNORECASE)
 _AROUND_ITEM = _QUESTION_WORDS | {"compare", "and", "or", "stock", "stocks", "share", "shares", "price", "prices",
-                                  "performance", "chart", "graph", "closing", "now", "change", "changes", "changed", "move", "moved"}
+                                  "performance", "chart", "graph", "closing", "now", "change", "changes", "changed", "move", "moved", "for", "about",
+                                  "recommendation", "recommendations", "recommend", "recommended", "rating", "signal", "signals"}
+_RECOMMENDATION = re.compile(r"\b(recommend\w*|rating|signals?)\b", re.IGNORECASE)
 
 
 def _as_symbol(item: str) -> str | None:
@@ -492,7 +494,8 @@ async def lookup(question: str, previous: str | None = None) -> list[dict]:
             outlook = web_search.is_outlook(question)
             found = await asyncio.gather(*(_source(mcp, s, exchange, outlook, asked_date(question), history_period(question),
                                                    asks_day_range(question),
-                                                   web_search.asks_direction(question) or len(items) > 1)
+                                                   web_search.asks_direction(question)
+                                                   or (len(items) > 1 and not _RECOMMENDATION.search(question)))
                                            for s in names))
             # Said outright: asked to compare, the model made figures up for the missing one.
             missing = unknown + [s for s, source in zip(names, found) if not source]
