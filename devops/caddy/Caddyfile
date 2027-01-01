@@ -5,11 +5,20 @@
 {
 	# Browsers send no SNI when connecting to an IP address, so tell Caddy which cert to serve.
 	default_sni {$OPEN_WEBUI_HOST}
+	# A hand-typed http://…:8444 (443 here) is sent to https on the same port, not refused.
+	servers :443 {
+		listener_wrappers {
+			http_redirect
+			tls
+		}
+	}
 }
 
+# Open WebUI is stopped and being retired: old links to it go to laptop-frontend. To bring it back,
+# restore `reverse_proxy open-webui:8080` here. Temporary (302), so browsers don't remember it.
 https://{$OPEN_WEBUI_HOST}, https://localhost {
 	tls internal
-	reverse_proxy open-webui:8080
+	redir http://{host}:8012/ 302
 }
 
 # authentik (SSO + TOTP for Open WebUI). Same host, own port, so its OIDC issuer and login pages
@@ -17,12 +26,12 @@ https://{$OPEN_WEBUI_HOST}, https://localhost {
 https://{$OPEN_WEBUI_HOST}:9443, https://localhost:9443 {
 	tls internal
 	# authentik flows that finish without a destination (password reset, signing in at :9443
-	# directly, logout) end at "/", which would show authentik's app dashboard. Send those to Open
-	# WebUI instead; it auto-redirects to SSO and the already-signed-in user lands in the chat.
+	# directly, logout) end at "/", which would show authentik's app dashboard. Send those to
+	# laptop-frontend instead; it auto-redirects to SSO and the already-signed-in user lands in the chat.
 	# Only the bare "/" — authentik's own pages (/if/user/ settings, /if/admin/, /if/flow/,
 	# /application/o/ OIDC, /api/) are untouched.
 	@root path /
-	redir @root https://{host}:8444/ 302
+	redir @root http://{host}:8012/ 302
 	reverse_proxy authentik-server:9000
 }
 
