@@ -174,6 +174,7 @@ For a branch with two PRs, the last commit belongs to the later one.
 | `feat/guardrails` | `e88ce54107db0c4d44df33a3c49d285ed78f57ae` | #158 | 2027-01-01 | 2027-01-01 | Guardrails: screen web text, mask personal data in logs and traces |
 | `feat/app-log-shipper` | `a6f75be094279908f7e233f91259aa149a60788d` | #159 | 2027-01-01 | 2027-01-01 | Send laptop-backend's and laptop-frontend's logs to OpenObserve |
 | `feat/log-questions` | `7953fd9ba50eb459ea91989a685a68d0c3ceaadf` | #160 | 2027-01-01 | 2027-01-01 | Show the question on the POST request's log line |
+| `feat/markdown-answers` | `f22066aeffbe2ff60debb5fc65e4627239d3b27f` | #161 | 2027-01-01 | 2027-01-01 | laptop-frontend: show answers as Markdown |
 <!-- deleted-branches:end -->
 
 ## Updating this list
