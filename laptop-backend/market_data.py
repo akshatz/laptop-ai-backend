@@ -41,8 +41,8 @@ _NOT_TICKERS = web_search._NOT_TICKERS | {"BSE", "NSE", "US", "USA", "UK", "USD"
 # "Infosys share price", "share price of Tata Motors": the company is looked up by name.
 _NAMED = (re.compile(r"\b(?:share|stock) price of ([A-Z][\w&.-]*(?: [A-Z][\w&.-]*){0,3})"),
           re.compile(r"\b([A-Z][\w&.-]*(?: [A-Z][\w&.-]*){0,3}) (?:share|stock)s?\b"),
-          # "Bharat Electronics Limited's historical price", "price history of Infosys"
-          re.compile(r"\b([A-Z][\w&.-]*(?: [A-Z][\w&.-]*){0,4})['’]s (?:historical |share |stock )*price"),
+          # "Bharat Electronics Limited's historical price", "Reliance Industries' price", "price history of Infosys"
+          re.compile(r"\b([A-Z][\w&.-]*(?: [A-Z][\w&.-]*){0,4})(?:['’]s|(?<=s)['’]) (?:historical |share |stock )*price"),
           re.compile(r"\b(?:price (?:trend|history|movement|performance|chart|graph)|historical (?:share |stock )?price)"
                      r" (?:of|for) ([A-Z][\w&.-]*(?: [A-Z][\w&.-]*){0,4})"))
 # Forms that say where the name is, so it needn't be capitalised ("tata motors stock price").
