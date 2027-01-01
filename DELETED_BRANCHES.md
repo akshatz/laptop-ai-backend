@@ -191,6 +191,7 @@ For a branch with two PRs, the last commit belongs to the later one.
 | `fix/remove-collection-picker` | `db8d833c502703aa24c671c8168c214677837b65` | #177 | 2027-01-01 | 2027-01-01 | Remove the collection picker, and tag "This window" in Signed-in users |
 | `fix/remove-collection-picker` | `8a069afe32d7842b0e2a6027a8977219e608d2a4` | #177, #178 | 2027-01-01 | 2027-01-01 | Roadmap: record what #177 merged |
 | `fix/old-webui-address-redirect` | `1be6cd24564c2e52ff087645cbb03f92298bc6a5` | #179 | 2027-01-01 | 2027-01-01 | Send Open WebUI's address and authentik's root to laptop-frontend |
+| `fix/compare-company-names` | `2cdc661957f3525dc752a8669b77e2808f343d34` | #180 | 2027-01-01 | 2027-01-01 | Comparisons by name, follow-ups, and an exchange dropdown (any exchange market-data serves) |
 <!-- deleted-branches:end -->
 
 ## Updating this list
