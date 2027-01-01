@@ -803,7 +803,7 @@ services:
       # query stay on llama3.2 (short prompts, fast and right there).
       - DEFAULT_CHAT_MODEL=gemma3:4b
       - WEB_SEARCH_DECISION_MODEL=llama3.2
-      # Hours the same first question gets the stored answer again (0 = off).
+      # Hours a repeated question gets the stored answer again (0 = off).
       - ANSWER_REUSE_HOURS=${ANSWER_REUSE_HOURS:-24}
       # search → read → check → search again (laptop-backend/research.py)
       - RESEARCH_AGENT=${RESEARCH_AGENT:-false}

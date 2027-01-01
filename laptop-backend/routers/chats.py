@@ -212,7 +212,7 @@ async def rate_message(chat_id: uuid.UUID, message_id: uuid.UUID, payload: Messa
     message.feedback = payload.rating
     message.feedback_comment = (payload.comment or "").strip() or None
     if payload.rating == -1:
-        await answer_reuse.disliked(db, message.content)
+        await answer_reuse.disliked(db, message)
     await db.commit()
     await db.refresh(message)
     asked = (await db.execute(

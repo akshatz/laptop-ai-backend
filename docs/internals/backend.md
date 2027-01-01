@@ -17,7 +17,7 @@ Notes for working on this area, moved from CLAUDE.md.
 
 ## Collections and reused answers (2027-01-01)
 
-`routers/collections.py`: collections only list documents; retrieval adds `(chat_id, source)` pairs of the picked ones to the Milvus filter, so nothing is embedded twice. `answer_reuse.py`: `answer_cache` points at a message, never copies it; only a chat's first, completed answer is recorded, and the exclusions (documents, collections, changing facts, 👎, edited questions) are there so a stale answer isn't served. Test them when loosening any.
+`routers/collections.py`: collections only list documents; retrieval adds `(chat_id, source)` pairs of the picked ones to the Milvus filter, so nothing is embedded twice. `answer_reuse.py`: `answer_cache` points at a message, never copies it; it is shared by all users, so its key must hold everything that shapes an answer (question, history, documents, model): add to the key anything new that does. Only completed answers are recorded; changing facts, 👎 and edited questions are excluded.
 
 ## Market data (2026-12-28)
 
