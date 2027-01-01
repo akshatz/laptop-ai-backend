@@ -7,10 +7,11 @@ import FeedbackView from './FeedbackView';
 import LibraryView from './LibraryView';
 import VersionsView from './VersionsView';
 import TrashView from './TrashView';
+import CollectionsView from './CollectionsView';
 import UsageView from './UsageView';
 import AdminSessionsView from './AdminSessionsView';
 import UploadSnackbar, { fromUploaded, type UploadItem } from './UploadSnackbar';
-import { api, documentUrl, HttpError, SIGN_IN_URL, type Chat, type ChatDocument, type Feedback, type Message, type SearchResult, type User } from '../api';
+import { api, documentUrl, HttpError, SIGN_IN_URL, type Chat, type ChatDocument, type Collection, type Feedback, type Message, type SearchResult, type User } from '../api';
 
 const isImage = (name: string) => /\.(png|jpe?g|gif|webp)$/i.test(name);
 
@@ -33,14 +34,14 @@ interface Props {
 
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('') || '?';
 
-type View = 'chat' | 'documents' | 'library' | 'versions' | 'feedback' | 'usage' | 'kpi' | 'sessions' | 'trash';
+type View = 'chat' | 'documents' | 'library' | 'versions' | 'feedback' | 'usage' | 'kpi' | 'sessions' | 'trash' | 'collections';
 // laptop-backend's text for an answer stopped before it began (STOPPED_REPLY).
 const STOPPED = '(Stopped before an answer.)';
 type Shown = Pick<Message, 'role' | 'content' | 'web_searched' | 'web_sources' | 'follow_ups' | 'chart'> & Partial<Pick<Message, 'id' | 'feedback' | 'regenerations' | 'created_at' | 'earlier_versions'>>;
 
 // The open screen and chat live in the URL hash (#/chat/<id>, #/documents, #/library, #/versions,
 // #/feedback, #/usage, #/kpi, #/sessions; empty = Home), so a reload, Back/Forward or a copied link keeps them.
-const VIEWS: View[] = ['documents', 'library', 'versions', 'feedback', 'usage', 'kpi', 'sessions', 'trash'];
+const VIEWS: View[] = ['documents', 'library', 'versions', 'feedback', 'usage', 'kpi', 'sessions', 'trash', 'collections'];
 function readRoute(): { view: View; chatId: string | null } {
   const [, first, second] = location.hash.replace(/^#/, '').split('/');
   if (first === 'chat' && second) return { view: 'chat', chatId: decodeURIComponent(second) };
@@ -253,6 +254,24 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
       .then(all => setChatDocs(all.filter(d => d.chat_id === id && d.status !== 'replaced')))
       .catch(() => setChatDocs([]));
   }, [chat?.id, docsVersion, uploads]);
+  // Collections to pick from in the message box; reloaded on the way back to a chat.
+  const [collections, setCollections] = useState<Collection[]>([]);
+  useEffect(() => {
+    if (user && view === 'chat') api.collections().then(setCollections).catch(() => {});
+  }, [user?.id, view]);
+  const picked = chat?.collection_ids ?? [];
+  async function pickCollection(id: string, on: boolean) {
+    const target = await ensureChat();
+    if (!target) return;
+    const ids = on ? [...picked, id] : picked.filter(x => x !== id);
+    try {
+      const { collection_ids } = await api.setChatCollections(target.id, ids);
+      setChat(c => (c && c.id === target.id ? { ...c, collection_ids } : c));
+      setChats(cs => cs.map(c => (c.id === target.id ? { ...c, collection_ids } : c)));
+    } catch (err) {
+      fail('Could not change the collections: ', err);
+    }
+  }
   const endRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLElement>(null);
   const attachRef = useRef<HTMLInputElement>(null);
@@ -676,6 +695,10 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
             onClick={() => { setView('library'); setSidebarOpen(false); }}>
             🗂️ All documents
           </button>
+          <button type="button" className={'side-action' + (view === 'collections' ? ' active' : '')} disabled={!user}
+            onClick={() => { setView('collections'); setSidebarOpen(false); }}>
+            📚 Collections
+          </button>
           <button type="button" className={'side-action' + (view === 'feedback' ? ' active' : '')} disabled={!user}
             onClick={() => { setView('feedback'); setSidebarOpen(false); }}>
             📊 Feedback
@@ -769,7 +792,7 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
           {sidebarHidden && (
             <button type="button" className="sidebar-show" onClick={toggleSidebar} aria-label="Show sidebar" title="Show sidebar">❯</button>
           )}
-          <span className="title">{view === 'documents' ? 'Documents' : view === 'library' ? 'All documents' : view === 'versions' ? 'Versions' : view === 'sessions' ? 'Signed-in users' : view === 'feedback' ? 'Feedback' : view === 'usage' ? 'My usage' : view === 'kpi' ? 'KPI' : view === 'trash' ? 'Deleted' : chat ? chat.title : 'New chat'}</span>
+          <span className="title">{view === 'documents' ? 'Documents' : view === 'library' ? 'All documents' : view === 'versions' ? 'Versions' : view === 'sessions' ? 'Signed-in users' : view === 'feedback' ? 'Feedback' : view === 'usage' ? 'My usage' : view === 'kpi' ? 'KPI' : view === 'trash' ? 'Deleted' : view === 'collections' ? 'Collections' : chat ? chat.title : 'New chat'}</span>
           {view === 'chat' && chat && (
             <button type="button" className="icon-button" onClick={deleteChat} disabled={busy}
               aria-label="Delete this chat" title="Delete this chat">🗑</button>
@@ -810,6 +833,8 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
               openChat(c);
             }}
             onDocumentRestored={() => setDocsVersion(v => v + 1)} />
+        ) : view === 'collections' ? (
+          <CollectionsView onError={fail} />
         ) : view === 'feedback' ? (
           <FeedbackView onError={fail}
             onOpenChat={id => { const c = chats.find(x => x.id === id); if (c) openChat(c); }} />
@@ -996,6 +1021,20 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
                     aria-label="Add documents" title={chat ? 'Add documents to this chat' : 'Add documents (starts a new chat)'}>＋</button>
                   <input ref={attachRef} type="file" multiple hidden
                     onChange={e => attach(e.target.files)} />
+                  {collections.length > 0 && (
+                    <details className="collection-picker">
+                      <summary title="Also answer from these collections">📚{picked.length > 0 && ` ${picked.length}`}</summary>
+                      <div>
+                        {collections.map(c => (
+                          <label key={c.id}>
+                            <input type="checkbox" checked={picked.includes(c.id)} disabled={busy}
+                              onChange={e => pickCollection(c.id, e.target.checked)} />
+                            {c.name} <small className="muted">({c.documents.length})</small>
+                          </label>
+                        ))}
+                      </div>
+                    </details>
+                  )}
                   <span className="composer-spacer" />
                   <select className="composer-model" value={model} onChange={e => setModel(e.target.value)} disabled={busy || !user}
                     aria-label="Model" title={chat ? 'Model for the next question in this chat' : 'Model for this chat'}>

@@ -21,6 +21,16 @@ export interface Chat {
   model_id: string;
   created_at: string;
   answering?: boolean;
+  // Collections this chat also searches.
+  collection_ids?: string[] | null;
+}
+
+export interface Collection {
+  id: string;
+  name: string;
+  owner_name: string;
+  can_edit: boolean;
+  documents: { id: string; filename: string }[];
 }
 
 export interface SearchResult {
@@ -250,6 +260,13 @@ export const api = {
     if (!res.ok) await failed(res);
     return res.blob();
   },
+  collections: () => request<Collection[]>('/collections'),
+  createCollection: (name: string) => request<Collection>('/collections', { name }),
+  deleteCollection: (id: string) => request<void>(`/collections/${id}`, undefined, 'DELETE'),
+  setCollectionDocuments: (id: string, document_ids: string[]) =>
+    request<Collection>(`/collections/${id}/documents`, { document_ids }, 'PUT'),
+  setChatCollections: (chatId: string, collection_ids: string[]) =>
+    request<Chat>(`/chats/${chatId}/collections`, { collection_ids }, 'PUT'),
   adminSessions: () => request<SignedInSession[]>('/admin/sessions'),
   deleteDocument: (id: string) => request<void>(`/documents/${id}`, undefined, 'DELETE'),
   deleteChat: (chatId: string) => request<void>(`/chats/${chatId}`, undefined, 'DELETE'),
