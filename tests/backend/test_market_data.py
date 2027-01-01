@@ -7,6 +7,7 @@ from langchain_core.documents import Document
 
 import answer_chart
 import chart_figures
+import answer_chart
 import market_data
 from routers import chats
 import mcp_mock
@@ -125,6 +126,72 @@ def test_the_price_is_the_last_line_of_a_direction_answer():
 
     assert head == "**Trend (from the market data)**\n\nRSI is 36. [1]\n\n"
     assert tail.strip() == "BEL closing price on 2027-01-01: 404.75. [1]"
+
+
+async def test_chart_points_for_a_day_and_the_year_so_far(monkeypatch):
+    def handler(request):
+        params = json.loads(request.content)["params"]
+        return _reply({
+            "get_intraday": [{"time": "2027-01-01 09:15", "close": 402.3, "high": 403.0, "low": 402.0},
+                             {"time": "2027-01-01 09:20", "close": 402.0, "high": 402.4, "low": 401.6}],
+            "get_price_history": [{"date": "2026-12-31", "close": 406.3}, {"date": "2027-01-01", "close": 404.75}],
+        }[params["name"]])
+
+    _server(monkeypatch, handler)
+    market_data._CHART_CACHE.clear()
+    day = await market_data.chart_points("BEL.NS", "1d")
+    year = await market_data.chart_points("BEL.NS", "ytd")
+
+    assert day["previous_close"] == 406.3 and day["points"][0]["at"] == "2027-01-01 09:15"
+    assert [p["at"] for p in year["points"]] == ["2026-12-31", "2027-01-01"]
+    assert year["previous_close"] == 406.3
+
+
+async def test_a_chart_range_just_fetched_is_not_asked_for_again(monkeypatch):
+    calls = []
+
+    def handler(request):
+        calls.append(1)
+        return _reply([{"date": "2027-01-01", "close": 404.75}])
+
+    _server(monkeypatch, handler)
+    market_data._CHART_CACHE.clear()
+    first = await market_data.chart_points("BEL.NS", "5d")
+    asked = len(calls)
+
+    assert await market_data.chart_points("BEL.NS", "5d") == first and len(calls) == asked
+    market_data._CHART_CACHE.clear()
+
+
+async def test_the_chart_needs_a_sign_in_and_a_sane_symbol(client, signed_in):
+    assert (await client.get("/market/history", params={"symbol": "a b/c"})).status_code == 422
+    client.cookies.clear()
+    assert (await client.get("/market/history", params={"symbol": "BEL.NS"})).status_code == 401
+
+
+async def test_comparing_two_stocks_says_which_has_no_data(monkeypatch):
+    def handler(request):
+        params = json.loads(request.content)["params"]
+        if params["arguments"]["symbol"] == "LTI":
+            return httpx.Response(200, text='event: message\ndata: {"jsonrpc":"2.0","id":1,"result":'
+                                            '{"isError":true,"content":[{"type":"text","text":"No data"}]}}\n\n')
+        return _reply({
+            "get_quote": {"symbol": "INFY.NS", "name": "Infosys Limited", "date": "2027-01-01", "close": 1074.0},
+            "get_recommendation": {"text": "HOLD: flat.", "note": "Not investment advice."},
+        }[params["name"]])
+
+    _server(monkeypatch, handler)
+    [source] = await market_data.lookup("What is INFY vs LTI ?")
+
+    assert "1074.0" in source["content"] and "No market data for LTI (NSE)" in source["content"]
+    assert market_data.is_enough("What is INFY vs LTI ?")
+
+
+def test_a_date_is_not_charted_as_a_price():
+    answer = "- INFY: 2027-01-01 closing price: ₹1074\n- BEL: 2027-01-01 closing price: ₹404.75"
+
+    assert [p["base"] for p in answer_chart.chart_data(answer)["points"]] == [1074, 404.75]
+    assert all(p["low"] is None for p in answer_chart.chart_data(answer)["points"])
 
 
 async def test_a_failing_server_gives_nothing(monkeypatch):

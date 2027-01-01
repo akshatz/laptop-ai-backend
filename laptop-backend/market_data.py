@@ -10,6 +10,7 @@ import json
 import logging
 import os
 import re
+from time import monotonic
 from contextlib import asynccontextmanager
 from datetime import date, datetime, time, timedelta, timezone
 
@@ -296,6 +297,58 @@ async def _source(mcp: ClientSession, symbol: str, exchange: str, outlook: bool,
             else (quote["name"], quote["symbol"].split(".")[0])}
 
 
+# The chart's time ranges → get_price_history's period ("1d" is intraday, "ytd" is cut from a year).
+CHART_RANGES = {"1d": None, "5d": "5d", "1mo": "1mo", "3mo": "3mo", "6mo": "6mo", "ytd": "1y", "1y": "1y", "5y": "5y"}
+_SUFFIX_EXCHANGES = {".NS": "NSE", ".BO": "BSE"}
+
+
+# The server limits requests per minute, shared with the chat's price answers, and each range
+# clicked costs several: a range just fetched is answered from here.
+_CHART_CACHE: dict[tuple[str, str], tuple[float, dict]] = {}
+_CHART_TTL = 60
+
+
+async def chart_points(symbol: str, span: str) -> dict:
+    now = monotonic()
+    for key in [k for k, (at, _) in _CHART_CACHE.items() if now - at >= _CHART_TTL]:
+        del _CHART_CACHE[key]
+    if (symbol, span) not in _CHART_CACHE:
+        _CHART_CACHE[symbol, span] = (now, await _chart_points(symbol, span))
+    return _CHART_CACHE[symbol, span][1]
+
+
+async def _chart_points(symbol: str, span: str) -> dict:
+    """{"points": [{"at", "close", "high", "low"}], "previous_close"} for a quote symbol such as
+    BEL.NS, as market data sources link it. Raises when the server can't give it."""
+    exchange = _SUFFIX_EXCHANGES.get(symbol[-3:].upper(), "NYSE")
+    previous = None
+    async with session() as mcp:
+        if span == "1d":
+            rows = _as_list(await _call(mcp, "get_intraday", symbol=symbol, exchange=exchange))
+            daily = _as_list(await _call(mcp, "get_price_history", symbol=symbol, period="5d", exchange=exchange))
+            if rows:
+                previous = next((p["close"] for p in reversed(daily) if p["date"] < rows[-1]["time"][:10]), None)
+        else:
+            rows = _as_list(await _call(mcp, "get_price_history", symbol=symbol, period=CHART_RANGES[span],
+                                        exchange=exchange))
+            if span == "ytd" and rows:
+                # Measured from last year's final close, which starts the line: on 1 January
+                # there is only one day of this year to draw.
+                year = rows[-1]["date"][:4]
+                before = [p for p in rows if p["date"][:4] < year]
+                if before:
+                    previous = before[-1]["close"]
+                rows = before[-1:] + [p for p in rows if p["date"][:4] == year]
+    return {"points": [{"at": p.get("time") or p["date"], "close": p["close"],
+                        "high": p.get("high"), "low": p.get("low")} for p in rows],
+            "previous_close": previous}
+
+
+def _as_list(value) -> list:
+    # A one-item list arrives as the item itself from some MCP versions.
+    return [value] if isinstance(value, dict) else value
+
+
 def names_in(question: str) -> list[str]:
     """The tickers or company the rules would look up for a question on its own (evals/run_tools.py)."""
     if _DEFINITION.match(question) or not _INTENT.search(question) or asks_for_picks(question):
@@ -334,6 +387,14 @@ async def _exchange_rate(mcp: ClientSession, code: str) -> dict | None:
             "published": quote["date"], "company": None}
 
 
+# "INFY vs TCS", "compare BEL and HAL": their prices, without the words "share price".
+_COMPARE = re.compile(r"\bvs\b\.?|\bversus\b|\bcompare\b", re.IGNORECASE)
+
+
+def compares_stocks(question: str) -> bool:
+    return bool(_COMPARE.search(question)) and len(symbols(question)) >= 2
+
+
 async def lookup(question: str, previous: str | None = None) -> list[dict]:
     """Sources for a price question, else []. A follow-up ("should I buy it?") uses the previous
     question's company."""
@@ -346,7 +407,7 @@ async def lookup(question: str, previous: str | None = None) -> list[dict]:
             return []
         return [rate] if rate else []
     if not API_KEY or _DEFINITION.match(question) \
-            or not (_INTENT.search(question) or _HISTORY.search(question)):
+            or not (_INTENT.search(question) or _HISTORY.search(question) or compares_stocks(question)):
         return []
     subject = question
     if not symbols(question) and not company_name(question) and previous \
@@ -367,6 +428,11 @@ async def lookup(question: str, previous: str | None = None) -> list[dict]:
             found = await asyncio.gather(*(_source(mcp, s, exchange, outlook, asked_date(question), history_period(question),
                                                    asks_day_range(question), web_search.asks_direction(question))
                                            for s in names))
+            # Said outright: asked to compare, the model made figures up for the missing one.
+            missing = [s for s, source in zip(names, found) if not source]
+            if missing and (priced := [source for source in found if source]):
+                priced[-1]["content"] += (f"\nNo market data for {', '.join(missing)} ({exchange}): the symbol "
+                                          "may be wrong, renamed or no longer listed.")
     except Exception as exc:
         log.warning("Market data lookup failed: %s", exc)
         return []

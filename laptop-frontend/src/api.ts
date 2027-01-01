@@ -44,6 +44,14 @@ export interface WebSource {
   url: string;
 }
 
+export type ChartRange = '1d' | '5d' | '1mo' | '3mo' | '6mo' | 'ytd' | '1y' | '5y';
+
+export interface PriceHistory {
+  points: { at: string; close: number; high: number | null; low: number | null }[];
+  // For 1 day and year to date: what the day's change is measured from.
+  previous_close: number | null;
+}
+
 // Figures laptop-backend read from an answer's text: labels against one unit.
 export interface AnswerChart {
   // One plotly figure per chart type that suits the data, built by laptop-backend.
@@ -267,6 +275,8 @@ export const api = {
     request<Collection>(`/collections/${id}/documents`, { document_ids }, 'PUT'),
   setChatCollections: (chatId: string, collection_ids: string[]) =>
     request<Chat>(`/chats/${chatId}/collections`, { collection_ids }, 'PUT'),
+  priceHistory: (symbol: string, range: ChartRange) =>
+    request<PriceHistory>(`/market/history?symbol=${encodeURIComponent(symbol)}&range=${range}`),
   adminSessions: () => request<SignedInSession[]>('/admin/sessions'),
   deleteDocument: (id: string) => request<void>(`/documents/${id}`, undefined, 'DELETE'),
   deleteChat: (chatId: string) => request<void>(`/chats/${chatId}`, undefined, 'DELETE'),
