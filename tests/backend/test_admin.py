@@ -38,6 +38,7 @@ async def test_admin_sees_who_is_signed_in(client, userinfo, session_maker, make
         assert meera["active_now"] and not meera["is_you"] and meera["user_agent"] == "Mozilla/5.0 (Test phone)"
         assert meera["signed_in_at"] and meera["last_seen_at"] and meera["expires_at"] > meera["signed_in_at"]
         assert next(s for s in listed if s["email"] == "akshat@example.com")["is_you"]
+        assert [s["email"] for s in listed if s["is_current"]] == ["akshat@example.com"]
 
         # Signing out ends the session: gone from the list, and the old cookie no longer works.
         cookie = other.cookies.get(sessions.SESSION_COOKIE)
