@@ -39,7 +39,7 @@ _INDEX = re.compile(r"\b(bank ?nifty|nifty(?: ?50)?|sensex|nasdaq|s&p ?500|dow)\
 _INDEX_SYMBOLS = {"banknifty": "BANKNIFTY", "nifty": "NIFTY", "nifty50": "NIFTY", "sensex": "SENSEX",
                   "nasdaq": "NASDAQ", "s&p500": "SP500", "dow": "DOW"}
 _NOT_TICKERS = web_search._NOT_TICKERS | {"BSE", "NSE", "US", "USA", "UK", "USD", "INR", "RS", "IPO", "ETF",
-                                          "RSI", "PE", "EPS", "CEO", "NYSE", "SIP", "FD", "IT", "I"}
+                                          "RSI", "PE", "EPS", "CEO", "NYSE", "SIP", "FD", "IT", "I", "LSE"}
 # "Infosys share price", "share price of Tata Motors": the company is looked up by name.
 _NAMED = (re.compile(r"\b(?:share|stock) price of ([A-Z][\w&.-]*(?: [A-Z][\w&.-]*){0,3})"),
           re.compile(r"\b([A-Z][\w&.-]*(?: [A-Z][\w&.-]*){0,3}) (?:share|stock)s?\b"),
@@ -76,10 +76,27 @@ def history_period(question: str) -> tuple[str, str] | None:
                  if re.search(pattern, question, re.IGNORECASE)), ("1y", "year"))
 
 
+# The exchanges market-data serves. "US" stands for NYSE and Nasdaq together, as the server takes it.
+# The Indian ones count wherever they appear; the others only after a word like "on" or "in", since
+# "Singapore Airlines" or "Paris" may be a company or a place.
+_EXCHANGE = re.compile(
+    r"\b(?P<us>nasdaq listed|on nasdaq|nyse|us stock|us market)\b"
+    r"|\b(?P<india>nse|bse)\b"
+    r"|\b(?:on|in|at|from|listed on) (?:the )?(?P<other>lse|tokyo|hong ?kong|shanghai|shenzhen|toronto|australia|xetra|paris|singapore)\b",
+    re.IGNORECASE)
+
+
+def asked_exchange(text: str) -> str | None:
+    """The exchange a question names ("on BSE", "in Tokyo"; the last one if several), else None."""
+    found = list(_EXCHANGE.finditer(text))
+    if not found:
+        return None
+    last = found[-1]
+    return "US" if last["us"] else (last["india"] or last["other"]).upper().replace(" ", "")
+
+
 def _exchange(text: str) -> str:
-    if re.search(r"\b(nasdaq listed|on nasdaq|nyse|us stock|us market)\b", text, re.IGNORECASE):
-        return "US"
-    return "BSE" if re.search(r"\bBSE\b", text, re.IGNORECASE) else "NSE"
+    return asked_exchange(text) or "NSE"
 
 
 def price_label(day: str, exchange: str, now: datetime | None = None) -> str:
@@ -134,7 +151,7 @@ def symbols(question: str) -> list[str]:
 _VS = re.compile(r"\bvs\b\.?|\bversus\b", re.IGNORECASE)
 _AROUND_ITEM = _QUESTION_WORDS | {"compare", "and", "or", "stock", "stocks", "share", "shares", "price", "prices",
                                   "performance", "chart", "graph", "closing", "now", "change", "changes", "changed", "move", "moved", "for", "about",
-                                  "recommendation", "recommendations", "recommend", "recommended", "rating", "signal", "signals"}
+                                  "recommendation", "recommendations", "recommend", "recommended", "rating", "signal", "signals", "on", "in"}
 _RECOMMENDATION = re.compile(r"\b(recommend\w*|rating|signals?)\b", re.IGNORECASE)
 
 
@@ -482,7 +499,9 @@ async def lookup(question: str, previous: str | None = None) -> list[dict]:
             and re.search(r"\b(?i:it|its|they|their|them|that company)\b|\b(BUY|HOLD|SELL)\b|^(?i:why (buy|hold|sell))\b",
                           question):
         subject = previous
-    names, company, exchange = symbols(subject), company_name(subject), _exchange(subject)
+    names, company = symbols(subject), company_name(subject)
+    # A follow-up ("the same on BSE") names its own exchange; otherwise the earlier question's.
+    exchange = asked_exchange(question) or _exchange(subject)
     items = compared_items(subject)
     if not names and not company and not items:
         return []

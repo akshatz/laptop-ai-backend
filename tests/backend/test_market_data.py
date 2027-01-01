@@ -187,6 +187,47 @@ async def test_comparing_two_stocks_says_which_has_no_data(monkeypatch):
     assert market_data.is_enough("What is INFY vs LTI ?")
 
 
+def test_every_supported_exchange_is_recognised_in_a_question():
+    asked = market_data.asked_exchange
+    assert asked("What is the share price of Infosys on NSE?") == "NSE"
+    assert asked("What is the share price of Toyota in Tokyo?") == "TOKYO"
+    assert asked("What is the share price of Tencent in Hong Kong?") == "HONGKONG"
+    assert asked("What is the share price of Shell on LSE?") == "LSE"
+    assert asked("What is the share price of Infosys on the US market?") == "US"
+    assert asked("Infosys on NSE, now on BSE") == "BSE"       # the last one named
+    # A company or place is not an exchange; the Indian ones count anywhere.
+    assert asked("What is the share price of Singapore Airlines?") is None
+    assert asked("Share price of Paris Hilton Corp") is None
+    assert market_data._exchange("TCS price") == "NSE"
+
+
+async def test_the_exchange_picked_in_the_chat_is_where_the_stocks_are_looked_up(monkeypatch):
+    searched = []
+
+    def handler(request):
+        params = json.loads(request.content)["params"]
+        arguments = params["arguments"]
+        if params["name"] == "search_stocks":
+            searched.append((arguments["query"], arguments["exchange"]))
+            return _reply([{"symbol": "7203", "name": "Toyota Motor Corporation"}])
+        searched.append((params["name"], arguments.get("exchange")))
+        return _reply({
+            "get_quote": {"symbol": "7203.T", "name": "Toyota Motor Corporation", "date": "2027-01-01", "close": 3000.0},
+            "get_recommendation": {"text": "HOLD: flat.", "note": "Not investment advice."},
+        }[params["name"]])
+
+    _server(monkeypatch, handler)
+    [source] = await market_data.lookup("What is the share price of Toyota Motor in Tokyo?")
+
+    assert "7203.T" in source["content"]
+    assert ("Toyota Motor", "TOKYO") in searched and ("get_quote", "TOKYO") in searched
+    # Two stocks, as the dropdown asks for them: each is searched on the chosen exchange.
+    searched.clear()
+    await market_data.lookup("What is the share price of Tata Consultancy Services vs Tech Mahindra on BSE?")
+    assert {q for q, exchange in searched if exchange == "BSE"} >= {"Tata Consultancy Services", "Tech Mahindra"}
+    assert not [e for q, e in searched if e == "NSE"]
+
+
 def test_the_exchange_is_read_however_it_is_typed():
     assert market_data._exchange("On bSE what was the change of TCS?") == "BSE"
     assert market_data._exchange("TCS on BSE") == "BSE" and market_data._exchange("TCS price") == "NSE"
