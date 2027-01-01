@@ -27,8 +27,9 @@ TIMEOUT = 20
 MAX_SYMBOLS = 3
 
 _INTENT = re.compile(
-    r"\b(share price|stock price|price of|quote|shares?|stock|buy|sell|hold|invest|outlook|forecast|"
-    r"predict(ion)?|target|perform(ance|ing)?|trading at|worth per share|ka bhaa?v|next (few |\d+ )?years?|sensex|nifty)\b",
+    r"\b(share price|stock price|closing price|price of|quote|shares?|stock|buy|sell|hold|invest|outlook|forecast|"
+    r"predict(ion)?|target|perform(ance|ing)?|trading at|worth per share|ka bhaa?v|next (few |\d+ )?years?|sensex|nifty|"
+    r"(?:today|day|intraday)(?:['’]s)? (?:high|low)|(?:high|low) today)\b",
     re.IGNORECASE)
 # "Explain what the Sensex is" wants an explanation, not its level.
 _DEFINITION = re.compile(r"\s*(explain|define)\b", re.IGNORECASE)
@@ -169,7 +170,23 @@ async def _call(mcp: ClientSession, tool: str, **arguments):
     return structured or json.loads(result.content[0].text)
 
 
-async def _on_date(mcp: ClientSession, quote: dict, symbol: str, exchange: str, day: date) -> dict | None:
+# "Today's high", "the low on 30 Dec": that day's range, not a 52-week or 50-day one.
+_DAY_RANGE = re.compile(r"\b(high|low)\b", re.IGNORECASE)
+_LONG_RANGE = re.compile(r"\b(week|month|year|all[- ]time|\d+[- ]?(?:day|dma))", re.IGNORECASE)
+
+
+def asks_day_range(question: str) -> bool:
+    return bool(_DAY_RANGE.search(question)) and not _LONG_RANGE.search(question)
+
+
+def _range_line(title: str, point: dict) -> str | None:
+    if "high" not in point or "low" not in point:
+        return None
+    return f"{title} on {point['date']}: day's high {point['high']}, day's low {point['low']}."
+
+
+async def _on_date(mcp: ClientSession, quote: dict, symbol: str, exchange: str, day: date,
+                   day_range: bool = False) -> dict | None:
     """That day's close and its change, from the price history; None when it isn't covered."""
     try:
         history = await _call(mcp, "get_price_history", symbol=symbol, period="5y", exchange=exchange)
@@ -186,6 +203,8 @@ async def _on_date(mcp: ClientSession, quote: dict, symbol: str, exchange: str, 
     line = (f"{title} closing price on {point['date']}: {point['close']}, "
             f"{'up' if change >= 0 else 'down'} {abs(change):.2f} ({abs(change) / last['close']:.2%}) "
             f"from {last['close']} on {last['date']}.")
+    if day_range and (extra := _range_line(title, point)):
+        line = f"{extra}\n{line}"
     if point["date"] != day.isoformat():
         line = f"There was no trading in {title} on {day.isoformat()}. " + line
     return {"title": f"Market data: {title}", "url": f"https://finance.yahoo.com/quote/{quote['symbol']}/history",
@@ -234,18 +253,27 @@ async def _movement(mcp: ClientSession, quote: dict, symbol: str, exchange: str,
 
 
 async def _source(mcp: ClientSession, symbol: str, exchange: str, outlook: bool,
-                  day: date | None = None, period: tuple[str, str] | None = None) -> dict | None:
+                  day: date | None = None, period: tuple[str, str] | None = None,
+                  day_range: bool = False) -> dict | None:
     try:
         quote = await _call(mcp, "get_quote", symbol=symbol, exchange=exchange)
     except Exception as exc:
         log.warning("Market data for %s (%s) failed: %s", symbol, exchange, exc)
         return None
     if day:  # today's price and signal would answer a different question
-        return await _on_date(mcp, quote, symbol, exchange, day)
+        return await _on_date(mcp, quote, symbol, exchange, day, day_range)
     if period:
         return await _movement(mcp, quote, symbol, exchange, period)
     name = quote.get("name") or quote["symbol"]
     lines = [f"{name} ({quote['symbol']}) {price_label(quote['date'], exchange)} on {quote['date']}: {quote['close']}."]
+    if day_range:
+        try:
+            history = await _call(mcp, "get_price_history", symbol=symbol, period="5d", exchange=exchange)
+            point = next((p for p in history if p["date"] == quote["date"]), None)
+            if point and (extra := _range_line(f"{name} ({quote['symbol']})", point)):
+                lines.insert(0, extra)
+        except Exception as exc:  # the price alone is still worth having
+            log.warning("Market data range for %s failed: %s", symbol, exc)
     try:
         signal = await _call(mcp, "get_recommendation", symbol=symbol, exchange=exchange)
         lines.append(f"{signal['text']} {signal['note']}")
@@ -332,7 +360,8 @@ async def lookup(question: str, previous: str | None = None) -> list[dict]:
                 matches = [matches] if isinstance(matches, dict) else matches
                 names = [matches[0]["symbol"]] if matches else []
             outlook = web_search.is_outlook(question)
-            found = await asyncio.gather(*(_source(mcp, s, exchange, outlook, asked_date(question), history_period(question))
+            found = await asyncio.gather(*(_source(mcp, s, exchange, outlook, asked_date(question), history_period(question),
+                                                   asks_day_range(question))
                                            for s in names))
     except Exception as exc:
         log.warning("Market data lookup failed: %s", exc)

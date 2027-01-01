@@ -79,6 +79,23 @@ async def test_lookup_calls_the_tools_with_the_key(monkeypatch):
 
     assert calls == ["get_quote", "get_recommendation"]
     assert "409.6" in source["content"] and "BUY" in source["content"]
+    assert await market_data.lookup("What is BEL closing price?")
+
+
+async def test_a_day_high_question_gets_that_days_range(monkeypatch):
+    def handler(request):
+        params = json.loads(request.content)["params"]
+        return _reply({
+            "get_quote": {"symbol": "^BSESN", "name": "SENSEX", "date": "2027-01-01", "close": 82175.54},
+            "get_recommendation": {"text": "BUY: trend up.", "note": "Not investment advice."},
+            "get_price_history": [{"date": "2027-01-01", "close": 82175.54, "high": 82373.7, "low": 81782.66}],
+        }[params["name"]])
+
+    _server(monkeypatch, handler)
+    [source] = await market_data.lookup("What was the today's sensex's high ?")
+
+    assert "day's high 82373.7, day's low 81782.66" in source["content"]
+    assert not market_data.asks_day_range("Sensex 52 week high")
 
 
 async def test_a_failing_server_gives_nothing(monkeypatch):
