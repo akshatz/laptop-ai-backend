@@ -847,6 +847,9 @@ services:
       - AUTHENTIK_INTERNAL_URL=http://authentik-server:9000
       # The OIDC client id/secret and the session key come from OpenBao (apps/default/custom-backend).
       - FRONTEND_ORIGINS=http://localhost:8012,http://${OPEN_WEBUI_HOST}:8012
+      # Off unless set to true: the older password routes (no check on who is calling) and /docs, /redoc, /openapi.json.
+      - LEGACY_PASSWORD_AUTH=${LEGACY_PASSWORD_AUTH:-false}
+      - API_DOCS=${API_DOCS:-false}
       # Logging (laptop-backend/logging_setup.py): LOG_LEVEL DEBUG|INFO|WARNING|ERROR|CRITICAL; with LOG_FILE
       # set (e.g. /var/log/laptop-backend/app.log, on the laptop-backend-logs volume) logs also go to that
       # rotating file, next to the console (`docker logs`).

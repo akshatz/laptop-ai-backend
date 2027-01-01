@@ -52,6 +52,7 @@ Open: opt-in `openwebui` profile (#171); backup script (#169); GPU override (#11
 
 ### Before relying on it (production)
 
+0. Route security (fixed in the PR "Secure the routes", once merged and the backend rebuilt): the older password routes (`/users`, `/login`, `/mfa/*`, `/password/*`) had no check on who is calling, so anyone who could reach the backend could list the users' emails or register accounts. Now off unless `LEGACY_PASSWORD_AUTH=true`; `/models` needs a sign-in; `/docs` is off; `tests/backend/test_route_security.py` fails for any route that answers without a sign-in. After merging: `curl -s -o /dev/null -w '%{http_code}' localhost:8011/users` must print 404.
 1. Backups: scheduled, off the laptop, including authentik, OpenBao and `.env`, with one tested restore.
 2. Require 2FA (`AUTHENTIK_MFA_REQUIRED=true`).
 3. Private access from outside home: Tailscale is installed and the stack uses its address; still to do: test sign-in from a phone on mobile data, and HTTPS for laptop-frontend.

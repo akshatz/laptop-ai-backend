@@ -33,6 +33,10 @@ else:
     if not (make_url(TEST_DATABASE_URL).database or "").endswith("_test"):
         raise RuntimeError("TEST_DATABASE_URL must name a database ending in _test (its tables are dropped)")
 
+    # The older password routes and the /openapi.json the route test reads are off by default.
+    os.environ.setdefault("LEGACY_PASSWORD_AUTH", "true")
+    os.environ.setdefault("API_DOCS", "true")
+
     # Stand-in for db.py: no OpenBao, no engine. get_db is overridden per test.
     db_stub = types.ModuleType("db")
     db_stub.secrets = {

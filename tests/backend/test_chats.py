@@ -184,7 +184,7 @@ def _fake_ollama(monkeypatch, handler):
     )
 
 
-async def test_models_lists_only_installed_chat_models(client, monkeypatch):
+async def test_models_lists_only_installed_chat_models(client, sign_in, monkeypatch):
     def handler(request):
         assert request.url.path == "/api/tags"
         names = ["llama3.2:latest", "embeddinggemma:latest", "fast-ai:latest", "gemma3:12b", "photo-ai:latest"]
@@ -192,6 +192,8 @@ async def test_models_lists_only_installed_chat_models(client, monkeypatch):
 
     _fake_ollama(monkeypatch, handler)
     monkeypatch.setattr(chat_service, "CHAT_MODELS", "fast-ai, llama3.2,gemma3:4b")
+    assert (await client.get("/models")).status_code == 401  # the model list is for signed-in users
+    await sign_in(client, "ravi@example.com")
     response = await client.get("/models")
     assert response.status_code == 200
     assert response.json() == {"default": chat_service.DEFAULT_CHAT_MODEL, "models": ["fast-ai:latest", "llama3.2:latest"],
@@ -230,9 +232,9 @@ async def test_cloud_models_for_all_users(client, chat_id, chain, vector_store, 
     assert CLOUD in (await client.get("/models")).json()["models"]
     response = await client.post(f"/chats/{chat_id}/messages", json={"content": "hi", "model": CLOUD})
     assert response.status_code == 201 and chain.models == [CLOUD]
-    # Signed out still sees only the local models.
+    # Signed out sees no list at all.
     client.cookies.clear()
-    assert CLOUD not in (await client.get("/models")).json()["models"]
+    assert (await client.get("/models")).status_code == 401
 
 
 async def test_no_cloud_models_without_a_key(client, signed_in, session_maker, cloud, monkeypatch):
@@ -265,7 +267,7 @@ def test_cloud_chain_uses_openrouter(monkeypatch):
     assert type(chat_service.build_rag_chat_chain("llama3.2:latest").last).__name__ == "ChatOllama"
 
 
-async def test_models_ollama_down_is_a_502(client, monkeypatch):
+async def test_models_ollama_down_is_a_502(client, signed_in, monkeypatch):
     _fake_ollama(monkeypatch, lambda request: chat_service.httpx.Response(500))
     assert (await client.get("/models")).status_code == 502
 
