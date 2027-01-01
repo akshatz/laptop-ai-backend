@@ -75,7 +75,7 @@ flowchart TB
     backend -. traces .-> openobserve
 ```
 
-All services share the `ai-network` Docker bridge network, orchestrated via [devops/docker-compose.yml](devops/docker-compose.yml). Not drawn: the optional `lgtm` service, the one-shot setup jobs (`milvus-init-auth`, `authentik-db-init`, `open-webui-fn-migrate`, `caddy-ca-export`), and the host's systemd timers (opencode provisioning and idle stop, daily Milvus web search cleanup). Direct plain-HTTP ports (`:8082`, `:8011`, `:8012`, `:3002`) are for this laptop; LAN devices use the HTTPS ports.
+All services share the `ai-network` Docker bridge network, orchestrated via [devops/docker-compose.yml](devops/docker-compose.yml). Not drawn: the optional `lgtm` service, the fact that `open-webui` and `docling` are opt-in (profile `openwebui`), the one-shot setup jobs (`milvus-init-auth`, `authentik-db-init`, `open-webui-fn-migrate`, `caddy-ca-export`), and the host's systemd timers (opencode provisioning and idle stop, daily Milvus web search cleanup). Direct plain-HTTP ports (`:8082`, `:8011`, `:8012`, `:3002`) are for this laptop; LAN devices use the HTTPS ports.
 
 ## Stack
 
@@ -83,7 +83,7 @@ All services share the `ai-network` Docker bridge network, orchestrated via [dev
 |---|---|---|
 | `postgres-db` | PostgreSQL 16 (laptop-backend's database plus the `open_webui` and `authentik` databases) | 5433 → 5432 |
 | `ollama` | Local LLM inference engine (chat models and the `embeddinggemma` embedding model) | (internal) |
-| `open-webui` | The earlier chat UI, being retired (still in the compose file, so `up -d` starts it): Ollama models (plus optional paid cloud models, admin-only, see [docs/cloud-models.md](docs/cloud-models.md)), web search, RAG on Milvus, sign-in through authentik, extended by the Functions in [devops/open-webui/functions/](devops/open-webui/functions/) | 8082 → 8080 |
+| `open-webui` | The earlier chat UI, being retired **Opt-in**: compose profile `openwebui`, with `open-webui-fn-migrate`, `caddy-ca-export`, `docling` and `openwebui-audit-shipper`; start with `docker compose -f devops/docker-compose.yml --profile openwebui up -d --no-recreate` (`:8444` still redirects until the Caddyfile is changed back): Ollama models (plus optional paid cloud models, admin-only, see [docs/cloud-models.md](docs/cloud-models.md)), web search, RAG on Milvus, sign-in through authentik, extended by the Functions in [devops/open-webui/functions/](devops/open-webui/functions/) | 8082 → 8080 |
 | `open-webui-proxy` | Caddy HTTPS front for devices on the LAN (cert from Caddy's local CA): 8444 redirects to laptop-frontend (Open WebUI is being retired), authentik on 9443, opencode on 4443 and Attu on 3443 (both behind authentik sign-in) | 8444 → 443, 9443, 4443, 3443 |
 | `authentik-server` + `authentik-worker` | SSO with TOTP (Google Authenticator) for Open WebUI, OpenBao and laptop-frontend: one sign-in lasts 7 days and covers every app ([One sign-in for all apps](docs/sso.md#one-sign-in-for-all-apps)); sign-up, invitations, password reset (see [Open WebUI SSO + MFA](docs/sso.md#open-webui-sso--mfa-authentik)) | (through `open-webui-proxy`, 9443) |
 | `opencode` | Coding agent with a web UI (the admin's; everyone else gets their own `opencode-u<pk>` container from `provision.py`); stopped when idle (see [opencode](docs/opencode.md#opencode)) | 127.0.0.1:4096; LAN through `open-webui-proxy`, 4443 |
