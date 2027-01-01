@@ -33,8 +33,10 @@ if LOG_REQUEST_TIMING:
             return response
         finally:
             if request.url.path != "/health":
-                timing_log.info("%s %s -> %s in %.0f ms", request.method, request.url.path, status_code,
-                                (time.perf_counter() - started) * 1000)
+                question = getattr(request.state, "question", None)
+                timing_log.info("%s %s -> %s in %.0f ms%s", request.method, request.url.path, status_code,
+                                (time.perf_counter() - started) * 1000,
+                                "" if question is None else tracing.question_for_log(question))
 
 # API only: the chat UI is the separate laptop-frontend app.
 app.include_router(auth.router)
