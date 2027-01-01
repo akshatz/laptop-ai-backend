@@ -355,6 +355,15 @@ def asks_for_picks(question: str) -> bool:
         and not re.search(r"\b(document|report|pdf|attach\w*|article)\b|\b(in|from) (the|this|my) file\b", question, re.IGNORECASE)
 
 
+_ABOUT_DOCUMENT = re.compile(r"\b(documents?|reports?|pdf|csv|sheet|portfolio|files?|attach\w*|upload\w*|article)\b",
+                             re.IGNORECASE)
+
+
+def about_document(question: str) -> bool:
+    """Whether the question refers to something the user added, so its text is needed too."""
+    return bool(_ABOUT_DOCUMENT.search(question))
+
+
 def is_enough(question: str) -> bool:
     """Whether market data answers the question without web pages: not for forecasts or news.
     "Why BUY?" asks about this service's own signal, so a broker's view would not explain it."""

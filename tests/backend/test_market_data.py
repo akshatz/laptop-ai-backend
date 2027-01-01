@@ -3,6 +3,7 @@ from datetime import date, datetime, timezone
 
 import httpx
 import pytest
+from langchain_core.documents import Document
 
 import answer_chart
 import chart_figures
@@ -280,3 +281,23 @@ async def test_an_exchange_rate_comes_from_market_data(monkeypatch):
 
 def test_company_name_with_only_an_apostrophe():
     assert market_data.company_name("What is Bharat Electronics' price trend over 1 year?") == "Bharat Electronics"
+
+
+@pytest.mark.parametrize("question, model_asked", [
+    ("BEL share price?", False),
+    ("What is the BEL share price in my portfolio file?", True),
+])
+async def test_documents_in_the_chat_dont_send_a_price_question_to_the_model(
+        client, signed_in, chain, vector_store, web, monkeypatch, question, model_asked):
+    async def lookup(question, previous=None):
+        return [SOURCE]
+
+    monkeypatch.setattr(market_data, "lookup", lookup)
+    vector_store.results = [Document(page_content="Sensex closed below 22,900.")]
+    chat_id = (await client.post("/chats", json={})).json()["id"]
+
+    response = await client.post(f"/chats/{chat_id}/messages", json={"content": question})
+
+    assert bool(chain.calls) == model_asked
+    if not model_asked:
+        assert response.json()["content"] == f"{SOURCE['content']} [1]"
