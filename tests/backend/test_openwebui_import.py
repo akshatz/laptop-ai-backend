@@ -89,3 +89,31 @@ async def test_move_twice_then_leaves_a_used_chat_alone(session_maker):
         await db.commit()
         counts = await imp.move(db, [source(regenerated(), updated=400)], {})
         assert counts["chats left alone: used or deleted in laptop-frontend"] == 1
+
+
+async def test_files_and_knowledge_are_copied_once(session_maker, tmp_path):
+    (tmp_path / "a_notes.md").write_text("notes")
+    (tmp_path / "b_other.md").write_text("other")
+    files = [{"id": i, "filename": "notes.md", "path": f"/app/uploads/{disk}", "meta": {}, "data": {"content": disk},
+              "created_at": 100, "email": "Ravi@Example.com"}
+             for i, disk in (("f-attached", "a_notes.md"), ("f-loose", "b_other.md"), ("f-gone", "missing.md"))]
+    knowledge = [{"id": "k1", "name": "Manuals", "email": "ravi@example.com", "files": ["f-attached"]}]
+    chat = regenerated()
+    chat["files"] = [{"id": "f-attached"}]
+    async with session_maker() as db:
+        db.add(models.UserModel(email="ravi@example.com", name="Ravi", password_hash="!"))
+        await db.commit()
+        await imp.move(db, [source(chat)], {})
+        counts, jobs = await imp.move_files(db, files, knowledge, [source(chat)], tmp_path)
+        await db.commit()
+        # The knowledge file goes to its chat and to the files chat; the loose one to the files chat.
+        assert counts["documents added"] == 3 and counts["files skipped: not on disk"] == 1
+        assert sum(map(len, jobs.values())) == 3
+        documents = (await db.execute(select(models.ChatDocumentModel))).scalars().all()
+        assert sorted(d.filename for d in documents) == ["notes (2).md", "notes.md", "notes.md"]
+        [listed] = (await db.execute(select(models.CollectionDocumentModel))).scalars().all()
+        assert listed.document_id in {d.id for d in documents}
+
+        again, retries = await imp.move_files(db, files, knowledge, [source(chat)], tmp_path)
+        assert again["documents added"] == 0 and again["collections added"] == 0
+        assert sum(map(len, retries.values())) == 3  # still not embedded, so tried again
