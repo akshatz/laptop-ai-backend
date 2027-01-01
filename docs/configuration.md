@@ -51,3 +51,12 @@ Every image in [devops/docker-compose.yml](../devops/docker-compose.yml) is pinn
 The exception is **Ollama** (`ollama/ollama:latest`), on purpose: changing its image line makes the next `up` recreate Ollama, so pin it when you choose to recreate it anyway.
 
 To upgrade a service, change its line to the new version and digest (`docker buildx imagetools inspect <image>:<version>` shows the digest), one service at a time, then `docker compose -f devops/docker-compose.yml up -d --no-deps <service>`. Any changed image line recreates that service on the next `up`; OpenBao then needs `./auto-unseal.sh`.
+
+## Backups
+
+`devops/backup.sh` saves laptop-backend's and Open WebUI's databases and Open WebUI's files to
+`~/laptop-ai-backups` (`BACKUP_DIR`). It isn't scheduled: run it before a risky change, and copy the
+files off the laptop. They hold everyone's chats, so keep them out of git. It doesn't include `.env`,
+OpenBao or authentik.
+
+To restore a database (this overwrites it): `docker exec -i laptop-postgres pg_restore -U <POSTGRES_USER> --clean --if-exists -d <database> < <file>.dump`.
