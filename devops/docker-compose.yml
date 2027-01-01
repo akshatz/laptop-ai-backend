@@ -914,6 +914,13 @@ services:
     build:
       context: ${MARKET_DATA_PATH:-../../Documents/market-data-mcp}
     container_name: laptop-market-data
+    # To app-log-shipper (OpenObserve stream market_data); `docker logs` still works.
+    logging:
+      driver: fluentd
+      options:
+        fluentd-address: 127.0.0.1:24225
+        fluentd-async: "true"
+        tag: market-data
     restart: unless-stopped
     mem_limit: 256m
     cpus: 1.0
