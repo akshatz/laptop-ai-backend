@@ -82,9 +82,30 @@ class ChatResponse(BaseModel):
     is_pinned: bool
     created_at: datetime
     updated_at: datetime
+    collection_ids: list[uuid.UUID] | None = None
 
     class Config:
         from_attributes = True
+
+class ChatCollections(BaseModel):
+    collection_ids: list[uuid.UUID] = Field(max_length=20)
+
+class CollectionCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+
+class CollectionDocuments(BaseModel):
+    document_ids: list[uuid.UUID] = Field(max_length=100)
+
+class CollectionDocument(BaseModel):
+    id: uuid.UUID
+    filename: str
+
+class CollectionResponse(BaseModel):
+    id: uuid.UUID
+    name: str
+    owner_name: str
+    can_edit: bool
+    documents: list[CollectionDocument]
 
 class MessageCreate(BaseModel):
     content: str

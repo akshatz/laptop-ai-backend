@@ -11,7 +11,7 @@ tracing.configure()
 
 from fastapi import FastAPI, Request
 from fastapi.responses import ORJSONResponse
-from routers import admin, auth, chats, sso
+from routers import admin, auth, chats, sso, collections
 
 app = FastAPI(title="Laptop Dev Backend Engine", default_response_class=ORJSONResponse)
 
@@ -41,6 +41,7 @@ app.include_router(auth.router)
 app.include_router(chats.router)
 app.include_router(sso.router)
 app.include_router(admin.router)
+app.include_router(collections.router)
 
 @app.get("/health")
 async def health_check():

@@ -26,8 +26,10 @@ import web_search
 from db import get_db
 from models import ChatDocumentModel, MessageModel, UserChatModel, UserModel
 from sessions import current_user
+from routers import collections
 from routers.admin import admin_user
 from schemas import (UsageReport, 
+    ChatCollections,
     QuestionEdit,
     SearchResult,
     MAX_DOCUMENTS_PER_INGEST, ChatCreate, ChatDocumentResponse, ChatResponse, DocumentIngest, DocumentIngestResponse,
@@ -149,6 +151,15 @@ async def create_chat(payload: ChatCreate, user: UserModel = Depends(current_use
     await db.refresh(new_chat)
 
     return new_chat
+
+@router.put("/chats/{chat_id}/collections", response_model=ChatResponse)
+async def set_chat_collections(chat_id: uuid.UUID, payload: ChatCollections, user: UserModel = Depends(current_user),
+                               db: AsyncSession = Depends(get_db)):
+    """Which collections' documents answers in this chat search, besides its own."""
+    chat = await _own_chat(chat_id, user, db)
+    chat.collection_ids = [str(i) for i in dict.fromkeys(payload.collection_ids)]
+    await db.commit()
+    return chat
 
 @router.delete("/chats/{chat_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_chat(chat_id: uuid.UUID, user: UserModel = Depends(current_user), db: AsyncSession = Depends(get_db)):
@@ -717,9 +728,13 @@ async def _write_answer(chat: UserChatModel, question: str, history: list,
     on_status("Checking your documents…")
     try:
         with tracing.span("documents") as step:
-            retrieved_docs = await chat_service.vector_store.asimilarity_search(
-                question, k=4, expr=f'chat_id == "{chat.id}"'
-            )
+            expr = f'chat_id == "{chat.id}"'
+            if chat.collection_ids:
+                async with db.AsyncSessionLocal() as session:
+                    shared = await collections.sources(session, chat.collection_ids)
+                expr = " or ".join([expr, *(
+                    f"(chat_id == {_milvus_str(str(c))} and source == {_milvus_str(f)})" for c, f in shared)])
+            retrieved_docs = await chat_service.vector_store.asimilarity_search(question, k=4, expr=expr)
             step.set_attribute("chunks", len(retrieved_docs))
     except Exception:
         retrieved_docs = []

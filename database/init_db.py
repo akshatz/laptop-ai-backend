@@ -59,6 +59,8 @@ class UserChatModel(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
     # Set when the owner deletes it; hidden everywhere, restorable from Deleted until purged.
     deleted_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Collections whose documents answers in this chat also search (ids as strings).
+    collection_ids: Mapped[Optional[list]] = mapped_column(JSON, nullable=True)
 
 class MessageModel(Base):
     __tablename__ = "messages"
@@ -176,3 +178,16 @@ async def run_migrations():
 
 if __name__ == "__main__":
     asyncio.run(run_migrations())
+
+class CollectionModel(Base):
+    """A named set of uploaded documents that any chat can be pointed at."""
+    __tablename__ = "collections"
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    name: Mapped[str] = mapped_column(String(100), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+
+class CollectionDocumentModel(Base):
+    __tablename__ = "collection_documents"
+    collection_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("collections.id", ondelete="CASCADE"), primary_key=True)
+    document_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("chat_documents.id", ondelete="CASCADE"), primary_key=True)
