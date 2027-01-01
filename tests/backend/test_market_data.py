@@ -79,6 +79,7 @@ async def test_lookup_calls_the_tools_with_the_key(monkeypatch):
 
     assert calls == ["get_quote", "get_recommendation"]
     assert "409.6" in source["content"] and "BUY" in source["content"]
+    assert await market_data.lookup("What is BEL closing price?")
 
 
 async def test_a_failing_server_gives_nothing(monkeypatch):

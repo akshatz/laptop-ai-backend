@@ -27,7 +27,7 @@ TIMEOUT = 20
 MAX_SYMBOLS = 3
 
 _INTENT = re.compile(
-    r"\b(share price|stock price|price of|quote|shares?|stock|buy|sell|hold|invest|outlook|forecast|"
+    r"\b(share price|stock price|closing price|price of|quote|shares?|stock|buy|sell|hold|invest|outlook|forecast|"
     r"predict(ion)?|target|perform(ance|ing)?|trading at|worth per share|ka bhaa?v|next (few |\d+ )?years?|sensex|nifty)\b",
     re.IGNORECASE)
 # "Explain what the Sensex is" wants an explanation, not its level.
