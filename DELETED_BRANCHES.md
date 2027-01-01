@@ -181,6 +181,7 @@ For a branch with two PRs, the last commit belongs to the later one.
 | `docs/family-guide` | `29a18e23527c31427b44187e78eeca197d6dd4e2` | #165 | 2027-01-01 | 2027-01-01 | A guide to the family chat, for family members |
 | `fix/price-answers-with-documents` | `821154d531085c9dff3b3e20afe2f38af556f4d0` | #166 | 2027-01-01 | 2027-01-01 | Answer price questions with the market figures even when the chat has documents |
 | `feat/getting-started-help` | `ec9ae0c58f0da8ed7f1f452fa0b011998a4ea544` | #167 | 2027-01-01 | 2027-01-01 | laptop-frontend: ⓘ button with getting-started instructions |
+| `fix/kpi-duplicate-model` | `6f9c61293d65b5526e6048575b387f34bae8f0ab` | #168 | 2027-01-01 | 2027-01-01 | KPI: count a model with and without its :latest tag as one |
 <!-- deleted-branches:end -->
 
 ## Updating this list
