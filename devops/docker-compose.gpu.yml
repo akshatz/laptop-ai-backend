@@ -1,0 +1,24 @@
+# GPU override: gives Ollama the machine's NVIDIA GPU. Use it only on a host with
+# an NVIDIA GPU, the NVIDIA driver and the NVIDIA Container Toolkit (for example a
+# GCP N1 VM with a T4). Without them Docker refuses to start the container.
+#
+# From the repo root:
+#   docker compose -f devops/docker-compose.yml -f devops/docker-compose.gpu.yml up -d
+#
+# Every later `up` needs both files too, otherwise Compose recreates Ollama
+# without the GPU. To avoid typing them, put this in that host's .env only:
+#   COMPOSE_FILE=devops/docker-compose.yml:devops/docker-compose.gpu.yml
+# and run `docker compose --env-file .env up -d` from the repo root.
+#
+# Check it works (PROCESSOR should say GPU after a question has been asked):
+#   docker exec laptop-ollama nvidia-smi
+#   docker exec laptop-ollama ollama ps
+services:
+  ollama:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
