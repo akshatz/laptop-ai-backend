@@ -1002,7 +1002,7 @@ async def suggest_questions(chat_id: uuid.UUID, user: UserModel = Depends(curren
     return questions
 
 @router.post("/chats/{chat_id}/messages", response_model=MessageResponse, status_code=status.HTTP_201_CREATED)
-async def send_message(chat_id: uuid.UUID, payload: MessageCreate, stream: bool = False,
+async def send_message(chat_id: uuid.UUID, payload: MessageCreate, request: Request, stream: bool = False,
                        user: UserModel = Depends(current_user),
                        db: AsyncSession = Depends(get_db)):
     """
@@ -1012,6 +1012,7 @@ async def send_message(chat_id: uuid.UUID, payload: MessageCreate, stream: bool 
     assistant reply. `?stream=true` sends it as it's written (_stream).
     """
     chat = await _own_chat(chat_id, user, db)
+    request.state.question = payload.content  # for the request's log line (main.py)
     _check_not_answering(chat_id)
     if payload.model and chat_service._with_tag(payload.model) != chat_service._with_tag(chat.model_id):
         if chat_service.is_cloud_model(payload.model):
@@ -1110,12 +1111,14 @@ def _replace_answer(answer: MessageModel, content: str, web: dict) -> None:
     answer.regenerations += 1
 
 @router.post("/chats/{chat_id}/messages/{message_id}/edit", response_model=MessageResponse)
-async def edit_question(chat_id: uuid.UUID, message_id: uuid.UUID, payload: QuestionEdit, stream: bool = False,
+async def edit_question(chat_id: uuid.UUID, message_id: uuid.UUID, payload: QuestionEdit, request: Request,
+                        stream: bool = False,
                         user: UserModel = Depends(current_user), db: AsyncSession = Depends(get_db)):
     """Changes the chat's latest question and answers it again. The new answer replaces the old one
     in place, which stays readable with the question it answered. Not limited by MAX_REGENERATIONS:
     the new wording is a new question, with its own regenerations."""
     chat = await _own_chat(chat_id, user, db)
+    request.state.question = payload.content
     _check_model_allowed(chat.model_id, user)
     _check_not_answering(chat_id)
     messages = (await db.execute(

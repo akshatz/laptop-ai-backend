@@ -67,7 +67,8 @@ Questions naming an organisation (`State Bank of India`, `Tata Sons`) are always
 Each answer is one trace in OpenObserve (**Traces**, service `laptop-backend`): `answer`, with spans for
 the documents lookup, market data, the web decision, the search query, each search, page reading and the
 model call (token counts, and when the first token arrived). The `answer` span has the internal `user_id`
-(`users.id` in Postgres) to filter by person. No name or email is sent. Unless `TRACE_TEXT=false` (default `true`) the question and the answer
+(`users.id` in Postgres) to filter by person. No name or email is sent. The question is also on the `timing` log line of the
+request that asked it (`INFO`, first 500 characters, same `TRACE_TEXT` switch). Unless `TRACE_TEXT=false` (default `true`) the question and the answer
 (`response`, first 4000 characters) are on
 the `answer` span and the search words on the `search_engine` spans; it covers
 everyone and stays in OpenObserve after a chat is deleted. It is on

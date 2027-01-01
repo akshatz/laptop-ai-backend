@@ -33,10 +33,20 @@ def configure(env=os.environ) -> bool:
     return True
 
 
+def _keep_text(env) -> bool:
+    return env.get("TRACE_TEXT", "true").strip().lower() not in ("false", "0", "no")
+
+
+def question_for_log(question: str, env=os.environ) -> str:
+    """The question as it goes on a request's log line, or nothing with TRACE_TEXT=false. repr keeps
+    it on one line, so a question can't pass for another log entry."""
+    return f" question={question[:500]!r}" if _keep_text(env) else ""
+
+
 def add_text(name: str, text: str, env=os.environ, limit: int = 500) -> None:
     """Puts a question, answer or search query on the current span, unless TRACE_TEXT=false: it can
     then be read by anyone with OpenObserve, and stays there when the chat is deleted."""
-    if env.get("TRACE_TEXT", "true").strip().lower() not in ("false", "0", "no"):
+    if _keep_text(env):
         trace.get_current_span().set_attribute(name, guardrails.redact(text)[:limit])
 
 
