@@ -19,7 +19,7 @@ const EXCHANGES: { key: string; suffix: string; label: string; where: string }[]
   { key: 'BSE', suffix: '.BO', label: 'BSE (India)', where: 'on BSE' },
   { key: 'US', suffix: '', label: 'NYSE / Nasdaq (US)', where: 'on the US market' },
   { key: 'LSE', suffix: '.L', label: 'London (LSE)', where: 'on LSE' },
-  { key: 'XETRA', suffix: '.DE', label: 'Germany (Xetra)', where: 'on Xetra' },
+  { key: 'XETRA', suffix: '.DE', label: 'Germany (Xetra, Frankfurt)', where: 'on Xetra' },
   { key: 'PARIS', suffix: '.PA', label: 'Paris', where: 'in Paris' },
   { key: 'TORONTO', suffix: '.TO', label: 'Toronto', where: 'in Toronto' },
   { key: 'AUSTRALIA', suffix: '.AX', label: 'Australia (ASX)', where: 'in Australia' },
@@ -30,6 +30,10 @@ const EXCHANGES: { key: string; suffix: string; label: string; where: string }[]
   { key: 'SINGAPORE', suffix: '.SI', label: 'Singapore', where: 'in Singapore' },
 ];
 
+// An exchange the question already ends with ("… on Xetra"), which a new pick replaces instead of stacking.
+const ENDS_WITH_EXCHANGE = new RegExp(
+  `\\s+(?:${EXCHANGES.map(x => x.where.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})$`, 'i');
+
 // The exchange a quote symbol (TCS.BO, 7203.T, AAPL) is listed on.
 function exchangeOf(symbol: string): string {
   const dot = symbol.lastIndexOf('.');
@@ -37,30 +41,23 @@ function exchangeOf(symbol: string): string {
   return EXCHANGES.find(e => e.suffix && e.suffix === suffix)?.key ?? 'US';
 }
 
-// The company names of an answer's market data sources ("Market data: Tata Consultancy Services Limited (TCS.NS)").
-function quoteNames(sources: WebSource[]): string[] {
-  const names = sources.map(s => /^Market data: (.+) \([^)]+\)$/.exec(s.title)?.[1] ?? '')
-    .map(n => n.replace(/,?\s+(Limited|Ltd\.?|Inc\.?|Incorporated|Corporation|Corp\.?|plc|PLC|Company|Co\.?)$/, '').trim());
-  return [...new Set(names.filter(Boolean))];
-}
-
-// Picking another exchange asks again for the same stocks there, so the text, the signals and the
-// charts all come from that exchange (a stock is often listed on several, or under another symbol).
-export function ExchangeSelect({ sources, disabled, onPick }: {
-  sources: WebSource[]; disabled: boolean; onPick: (question: string) => void;
+// Picking another exchange asks the same question again with the exchange added, so the answer is
+// the same kind (a price, a recommendation, a day's high), its text, signals and charts now from
+// that exchange (a stock is often listed on several, or under another symbol).
+export function ExchangeSelect({ sources, question, disabled, onPick }: {
+  sources: WebSource[]; question: string; disabled: boolean; onPick: (question: string) => void;
 }) {
   const symbols = quoteSymbols(sources);
-  const names = quoteNames(sources);
-  if (!symbols.length || !names.length) return null;
-  const current = exchangeOf(symbols[0]);
+  // No symbol when the company isn't listed on the exchange asked for: its source says where we looked.
+  const asked = sources.map(s => /[?&]exchange=([A-Z]+)/.exec(s.url)?.[1]).find(Boolean);
+  const current = symbols.length ? exchangeOf(symbols[0]) : asked;
+  if (!current || !question) return null;
   return (
     <label className="exchange-select">
       Exchange{' '}
       <select value={current} disabled={disabled} onChange={e => {
         const where = EXCHANGES.find(x => x.key === e.target.value)!.where;
-        onPick(names.length === 1
-          ? `What is the share price of ${names[0]} ${where}?`
-          : `What is the share price of ${names.join(' vs ')} ${where}?`);
+        onPick(`${question.replace(/[?.!\s]+$/, '').replace(ENDS_WITH_EXCHANGE, '')} ${where}?`);
       }}>
         {EXCHANGES.map(x => <option key={x.key} value={x.key}>{x.label}</option>)}
       </select>
