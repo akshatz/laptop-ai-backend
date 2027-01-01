@@ -21,7 +21,7 @@ Notes for working on this area, moved from CLAUDE.md.
 
 ## Market data (2026-12-28)
 
-`market_data.py` picks the MCP tool itself (no model tool calling yet; ROADMAP step 5 still needs evals for that). It posts `tools/call` straight to the stateless server, so no MCP client dependency. Sources are merged into `web_results`, and `web_searched` is true when only market data was used.
+`market_data.py` picks the MCP tool itself (no model tool calling yet; ROADMAP step 5 still needs evals for that). It uses the MCP SDK's client (`market_data.session()`): one session per question or CSV, because the server counts every HTTP request against 60 a minute. An HTTP error ends the session and surfaces only when it closes, so catch errors around the `async with`, not just around a call. Sources are merged into `web_results`, and `web_searched` is true when only market data was used.
 
 ## Guardrails (2027-01-01)
 

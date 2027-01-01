@@ -10,9 +10,12 @@ import json
 import logging
 import os
 import re
+from contextlib import asynccontextmanager
 from datetime import date, datetime, time, timedelta, timezone
 
 import httpx
+from mcp import ClientSession
+from mcp.client.streamable_http import streamable_http_client
 
 import web_search
 
@@ -38,8 +41,8 @@ _NOT_TICKERS = web_search._NOT_TICKERS | {"BSE", "NSE", "US", "USA", "UK", "USD"
 # "Infosys share price", "share price of Tata Motors": the company is looked up by name.
 _NAMED = (re.compile(r"\b(?:share|stock) price of ([A-Z][\w&.-]*(?: [A-Z][\w&.-]*){0,3})"),
           re.compile(r"\b([A-Z][\w&.-]*(?: [A-Z][\w&.-]*){0,3}) (?:share|stock)s?\b"),
-          # "Bharat Electronics Limited's historical price", "price history of Infosys"
-          re.compile(r"\b([A-Z][\w&.-]*(?: [A-Z][\w&.-]*){0,4})['’]s (?:historical |share |stock )*price"),
+          # "Bharat Electronics Limited's historical price", "Reliance Industries' price", "price history of Infosys"
+          re.compile(r"\b([A-Z][\w&.-]*(?: [A-Z][\w&.-]*){0,4})(?:['’]s|(?<=s)['’]) (?:historical |share |stock )*price"),
           re.compile(r"\b(?:price (?:trend|history|movement|performance|chart|graph)|historical (?:share |stock )?price)"
                      r" (?:of|for) ([A-Z][\w&.-]*(?: [A-Z][\w&.-]*){0,4})"))
 # Forms that say where the name is, so it needn't be capitalised ("tata motors stock price").
@@ -137,25 +140,39 @@ def company_name(question: str) -> str | None:
     return None
 
 
-async def _call(client: httpx.AsyncClient, tool: str, **arguments):
-    """One MCP tools/call (the server is stateless, so no session is needed). Raises on any error."""
-    response = await client.post(URL, json={"jsonrpc": "2.0", "id": 1, "method": "tools/call",
-                                            "params": {"name": tool, "arguments": arguments}})
-    response.raise_for_status()
-    data = next(line[5:] for line in response.text.splitlines() if line.startswith("data:"))
-    result = json.loads(data)["result"]
-    if result.get("isError"):
-        raise ValueError(result["content"][0]["text"])
-    structured = result.get("structuredContent")
+@asynccontextmanager
+async def session():
+    """An MCP session with the market-data server, for any number of tool calls (the server limits
+    requests per minute, so don't open one per call). An HTTP error ends the session: the call sees
+    a cancellation and the error itself is raised here, on the way out."""
+    try:
+        async with httpx.AsyncClient(timeout=TIMEOUT, headers={"Authorization": f"Bearer {API_KEY}"}) as http, \
+                streamable_http_client(URL, http_client=http) as (read, write, _), \
+                ClientSession(read, write, read_timeout_seconds=timedelta(seconds=TIMEOUT)) as mcp:
+            await mcp.initialize()
+            yield mcp
+    except BaseExceptionGroup as group:  # the SDK's task groups wrap every error
+        error = group
+        while isinstance(error, BaseExceptionGroup):
+            error = error.exceptions[0]
+        raise error from group
+
+
+async def _call(mcp: ClientSession, tool: str, **arguments):
+    """One tool call. Raises on any error."""
+    result = await mcp.call_tool(tool, arguments)
+    if result.isError:
+        raise ValueError(result.content[0].text)
+    structured = result.structuredContent
     if isinstance(structured, dict) and set(structured) == {"result"}:
         return structured["result"]
-    return structured or json.loads(result["content"][0]["text"])
+    return structured or json.loads(result.content[0].text)
 
 
-async def _on_date(client: httpx.AsyncClient, quote: dict, symbol: str, exchange: str, day: date) -> dict | None:
+async def _on_date(mcp: ClientSession, quote: dict, symbol: str, exchange: str, day: date) -> dict | None:
     """That day's close and its change, from the price history; None when it isn't covered."""
     try:
-        history = await _call(client, "get_price_history", symbol=symbol, period="5y", exchange=exchange)
+        history = await _call(mcp, "get_price_history", symbol=symbol, period="5y", exchange=exchange)
     except Exception as exc:
         log.warning("Market data history for %s failed: %s", symbol, exc)
         return None
@@ -194,11 +211,11 @@ def _graph_points(history: list[dict], exchange: str) -> str:
     return "\n".join(f"- {day(p).strftime(label)}: {sign}{p['close']}" for p in chosen)
 
 
-async def _movement(client: httpx.AsyncClient, quote: dict, symbol: str, exchange: str,
+async def _movement(mcp: ClientSession, quote: dict, symbol: str, exchange: str,
                     period: tuple[str, str]) -> dict | None:
     """A few lines on how the price moved, rather than every day's row."""
     try:
-        history = await _call(client, "get_price_history", symbol=symbol, period=period[0], exchange=exchange)
+        history = await _call(mcp, "get_price_history", symbol=symbol, period=period[0], exchange=exchange)
     except Exception as exc:
         log.warning("Market data history for %s failed: %s", symbol, exc)
         return None
@@ -216,24 +233,24 @@ async def _movement(client: httpx.AsyncClient, quote: dict, symbol: str, exchang
             "content": content, "published": last["date"], "company": None}
 
 
-async def _source(client: httpx.AsyncClient, symbol: str, exchange: str, outlook: bool,
+async def _source(mcp: ClientSession, symbol: str, exchange: str, outlook: bool,
                   day: date | None = None, period: tuple[str, str] | None = None) -> dict | None:
     try:
-        quote = await _call(client, "get_quote", symbol=symbol, exchange=exchange)
+        quote = await _call(mcp, "get_quote", symbol=symbol, exchange=exchange)
     except Exception as exc:
         log.warning("Market data for %s (%s) failed: %s", symbol, exchange, exc)
         return None
     if day:  # today's price and signal would answer a different question
-        return await _on_date(client, quote, symbol, exchange, day)
+        return await _on_date(mcp, quote, symbol, exchange, day)
     if period:
-        return await _movement(client, quote, symbol, exchange, period)
+        return await _movement(mcp, quote, symbol, exchange, period)
     name = quote.get("name") or quote["symbol"]
     lines = [f"{name} ({quote['symbol']}) {price_label(quote['date'], exchange)} on {quote['date']}: {quote['close']}."]
     try:
-        signal = await _call(client, "get_recommendation", symbol=symbol, exchange=exchange)
+        signal = await _call(mcp, "get_recommendation", symbol=symbol, exchange=exchange)
         lines.append(f"{signal['text']} {signal['note']}")
         if outlook:
-            history = await _call(client, "get_price_history", symbol=symbol, period="5y", exchange=exchange)
+            history = await _call(mcp, "get_price_history", symbol=symbol, period="5y", exchange=exchange)
             years = {point["date"][:4]: point for point in history}  # each year's last close
             lines.append("Past closing prices (history, not a forecast): "
                          + ", ".join(f"{p['date']}: {p['close']}" for p in years.values()) + ".")
@@ -272,11 +289,11 @@ def currency(question: str) -> str | None:
     return next((code for code, pattern in _FX.items() if pattern.search(question)), None)
 
 
-async def _exchange_rate(client: httpx.AsyncClient, code: str) -> dict | None:
+async def _exchange_rate(mcp: ClientSession, code: str) -> dict | None:
     symbol = f"{code}INR=X"
     try:
         # Currency symbols take no exchange suffix, as US ones don't.
-        quote = await _call(client, "get_quote", symbol=symbol, exchange="NYSE")
+        quote = await _call(mcp, "get_quote", symbol=symbol, exchange="NYSE")
     except Exception as exc:
         log.warning("Market data for %s failed: %s", symbol, exc)
         return None
@@ -285,17 +302,16 @@ async def _exchange_rate(client: httpx.AsyncClient, code: str) -> dict | None:
             "published": quote["date"], "company": None}
 
 
-def _client() -> httpx.AsyncClient:
-    return httpx.AsyncClient(timeout=TIMEOUT, headers={
-        "Authorization": f"Bearer {API_KEY}", "Accept": "application/json, text/event-stream"})
-
-
 async def lookup(question: str, previous: str | None = None) -> list[dict]:
     """Sources for a price question, else []. A follow-up ("should I buy it?") uses the previous
     question's company."""
     if API_KEY and (code := currency(question)):
-        async with _client() as client:
-            rate = await _exchange_rate(client, code)
+        try:
+            async with session() as mcp:
+                rate = await _exchange_rate(mcp, code)
+        except Exception as exc:
+            log.warning("Market data lookup failed: %s", exc)
+            return []
         return [rate] if rate else []
     if not API_KEY or _DEFINITION.match(question) \
             or not (_INTENT.search(question) or _HISTORY.search(question)):
@@ -309,14 +325,14 @@ async def lookup(question: str, previous: str | None = None) -> list[dict]:
     if not names and not company:
         return []
     try:
-        async with _client() as client:
+        async with session() as mcp:
             if not names:
-                matches = await _call(client, "search_stocks", query=company, exchange=exchange)
+                matches = await _call(mcp, "search_stocks", query=company, exchange=exchange)
                 # A one-item list arrives as the item itself from some MCP versions.
                 matches = [matches] if isinstance(matches, dict) else matches
                 names = [matches[0]["symbol"]] if matches else []
             outlook = web_search.is_outlook(question)
-            found = await asyncio.gather(*(_source(client, s, exchange, outlook, asked_date(question), history_period(question))
+            found = await asyncio.gather(*(_source(mcp, s, exchange, outlook, asked_date(question), history_period(question))
                                            for s in names))
     except Exception as exc:
         log.warning("Market data lookup failed: %s", exc)

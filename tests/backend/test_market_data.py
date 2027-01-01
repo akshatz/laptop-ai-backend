@@ -7,6 +7,7 @@ import pytest
 import answer_chart
 import chart_figures
 import market_data
+import mcp_mock
 import routers.chats
 import web_search
 
@@ -52,7 +53,7 @@ def _server(monkeypatch, handler):
     monkeypatch.setattr(market_data, "API_KEY", "key")
     real = httpx.AsyncClient
     monkeypatch.setattr(market_data.httpx, "AsyncClient",
-                        lambda **kw: real(transport=httpx.MockTransport(handler), **kw))
+                        lambda **kw: real(transport=mcp_mock.transport(handler), **kw))
 
 
 def _reply(value):
@@ -275,3 +276,7 @@ async def test_an_exchange_rate_comes_from_market_data(monkeypatch):
     _server(monkeypatch, handler)
     (rate,) = await market_data.lookup("What is the US dollar to Indian rupee exchange rate today?")
     assert rate["content"].startswith("Exchange rate on 2026-12-28: 1 USD = ₹93.48")
+
+
+def test_company_name_with_only_an_apostrophe():
+    assert market_data.company_name("What is Bharat Electronics' price trend over 1 year?") == "Bharat Electronics"
