@@ -1,0 +1,9 @@
+[Unit]
+Description=Back up laptop-ai-backend's databases (devops/backup.sh)
+
+[Service]
+Type=oneshot
+# REPO is filled in by the install steps in docs/backups.md.
+WorkingDirectory=@REPO@
+ExecStart=@REPO@/devops/backup.sh
+ExecStartPost=@REPO@/devops/backup-restore-test.sh
