@@ -787,7 +787,9 @@ async def _write_answer(chat: UserChatModel, question: str, history: list,
         context_parts.append("Web search results:\n" + web_search.as_context(web_results))
     # A plain price question is answered with the figures themselves: the small model garbled them
     # and then said it had found nothing.
-    if market and market_data.is_enough(question) and not retrieved_docs and not rejected \
+    # A chat's documents are searched for every question, so passages found don't mean it is about them.
+    if market and market_data.is_enough(question) and not rejected \
+            and not (retrieved_docs and market_data.about_document(question)) \
             and not answer_chart.wants_chart(question):
         content = "\n\n".join(f"{r['content']} [{i}]" for i, r in enumerate(market, start=1))
         if on_token:
