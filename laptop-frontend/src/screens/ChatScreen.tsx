@@ -4,6 +4,7 @@ import { chime, prepareSound } from '../sound';
 import AnswerChartView from './AnswerChartView';
 import DocumentsView, { MAX_BYTES, MAX_FILES } from './DocumentsView';
 import FeedbackView from './FeedbackView';
+import HelpButton from './HelpButton';
 import LibraryView from './LibraryView';
 import VersionsView from './VersionsView';
 import TrashView from './TrashView';
@@ -783,6 +784,7 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
             <button type="button" className="icon-button" onClick={deleteChat} disabled={busy}
               aria-label="Delete this chat" title="Delete this chat">🗑</button>
           )}
+          <HelpButton />
         </header>
 
         {status && <p className="status">{status}</p>}
