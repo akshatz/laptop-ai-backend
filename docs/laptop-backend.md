@@ -80,9 +80,16 @@ when `OPENOBSERVE_BASIC_AUTH` is set.
 users by email. Back up both databases, then, after rebuilding `laptop-backend`:
 
 ```bash
-docker compose -f devops/docker-compose.yml exec laptop-backend python openwebui_import.py          # report only
-docker compose -f devops/docker-compose.yml exec laptop-backend python openwebui_import.py --apply
+run() { docker compose -f devops/docker-compose.yml run --rm --no-deps \
+  -v laptop-ai-backend_open-webui-data:/open-webui-data:ro --entrypoint python laptop-backend openwebui_import.py "$@"; }
+run          # report only
+run --apply
 ```
+
+Uploaded files become documents of the chats they were attached to; knowledge files and files of no
+chat go to a chat named "Files from Open WebUI", and each knowledge collection becomes a Collection.
+**Every signed-in user can see these documents**, as with any upload in laptop-frontend, even if they
+were private in Open WebUI. The 10 MB upload limit doesn't apply.
 
 A chat keeps the branch Open WebUI shows; other answers and earlier wordings of the last question
 become earlier versions. Not copied: attached files, later turns on other branches, empty replies,
