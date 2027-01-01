@@ -48,6 +48,8 @@ Every chart has a table of its figures under it.
 
 **Search chats**: the box in the sidebar searches your chats' titles and messages (all the words, `"a phrase"`, `-word`; English word forms match) and lists them in place of Recent chats; Esc clears it. Deleted chats aren't searched (`GET /search?q=`).
 
+**Formatting**: answers are shown as Markdown (headings, lists, tables, code), with `[1]` linking to its source. Raw HTML isn't rendered, and images appear as links. Your questions stay plain text.
+
 **Web sources**: every result of a search is read (`WEB_SEARCH_RESULTS`, default 5). The page texts are saved in the `web_pages` table for `PAST_SEARCH_DAYS` (7, 0 = off), and up to 2 saved pages containing all the question's words are added to a later search, whoever asked it; not for questions about markets, news, weather or "today".
 
 **Guardrails**: lines of web text that address the model ("ignore previous instructions", …) are dropped before it sees them, and emails, mobile, Aadhaar, card and PAN numbers are masked in laptop-backend's logs and traces. Both are pattern matches, so treat them as a safety net, not protection against a determined attempt. Documents you upload aren't screened.
