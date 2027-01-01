@@ -13,6 +13,61 @@ export function quoteSymbols(sources: WebSource[]): string[] {
   return [...new Set(found.filter(s => s && !s.startsWith('^') && !s.startsWith('%5E') && !s.endsWith('=X')))];
 }
 
+// The exchanges market-data serves: how a quote symbol ends, the name on the list, and how a question says it.
+const EXCHANGES: { key: string; suffix: string; label: string; where: string }[] = [
+  { key: 'NSE', suffix: '.NS', label: 'NSE (India)', where: 'on NSE' },
+  { key: 'BSE', suffix: '.BO', label: 'BSE (India)', where: 'on BSE' },
+  { key: 'US', suffix: '', label: 'NYSE / Nasdaq (US)', where: 'on the US market' },
+  { key: 'LSE', suffix: '.L', label: 'London (LSE)', where: 'on LSE' },
+  { key: 'XETRA', suffix: '.DE', label: 'Germany (Xetra)', where: 'on Xetra' },
+  { key: 'PARIS', suffix: '.PA', label: 'Paris', where: 'in Paris' },
+  { key: 'TORONTO', suffix: '.TO', label: 'Toronto', where: 'in Toronto' },
+  { key: 'AUSTRALIA', suffix: '.AX', label: 'Australia (ASX)', where: 'in Australia' },
+  { key: 'TOKYO', suffix: '.T', label: 'Tokyo', where: 'in Tokyo' },
+  { key: 'HONGKONG', suffix: '.HK', label: 'Hong Kong', where: 'in Hong Kong' },
+  { key: 'SHANGHAI', suffix: '.SS', label: 'Shanghai', where: 'in Shanghai' },
+  { key: 'SHENZHEN', suffix: '.SZ', label: 'Shenzhen', where: 'in Shenzhen' },
+  { key: 'SINGAPORE', suffix: '.SI', label: 'Singapore', where: 'in Singapore' },
+];
+
+// The exchange a quote symbol (TCS.BO, 7203.T, AAPL) is listed on.
+function exchangeOf(symbol: string): string {
+  const dot = symbol.lastIndexOf('.');
+  const suffix = dot > 0 ? symbol.slice(dot).toUpperCase() : '';
+  return EXCHANGES.find(e => e.suffix && e.suffix === suffix)?.key ?? 'US';
+}
+
+// The company names of an answer's market data sources ("Market data: Tata Consultancy Services Limited (TCS.NS)").
+function quoteNames(sources: WebSource[]): string[] {
+  const names = sources.map(s => /^Market data: (.+) \([^)]+\)$/.exec(s.title)?.[1] ?? '')
+    .map(n => n.replace(/,?\s+(Limited|Ltd\.?|Inc\.?|Incorporated|Corporation|Corp\.?|plc|PLC|Company|Co\.?)$/, '').trim());
+  return [...new Set(names.filter(Boolean))];
+}
+
+// Picking another exchange asks again for the same stocks there, so the text, the signals and the
+// charts all come from that exchange (a stock is often listed on several, or under another symbol).
+export function ExchangeSelect({ sources, disabled, onPick }: {
+  sources: WebSource[]; disabled: boolean; onPick: (question: string) => void;
+}) {
+  const symbols = quoteSymbols(sources);
+  const names = quoteNames(sources);
+  if (!symbols.length || !names.length) return null;
+  const current = exchangeOf(symbols[0]);
+  return (
+    <label className="exchange-select">
+      Exchange{' '}
+      <select value={current} disabled={disabled} onChange={e => {
+        const where = EXCHANGES.find(x => x.key === e.target.value)!.where;
+        onPick(names.length === 1
+          ? `What is the share price of ${names[0]} ${where}?`
+          : `What is the share price of ${names.join(' vs ')} ${where}?`);
+      }}>
+        {EXCHANGES.map(x => <option key={x.key} value={x.key}>{x.label}</option>)}
+      </select>
+    </label>
+  );
+}
+
 export function RangeButtons({ range, onChange }: { range: ChartRange; onChange: (range: ChartRange) => void }) {
   return (
     <div className="chart-types" role="group" aria-label="Time range">

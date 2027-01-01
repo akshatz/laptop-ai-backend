@@ -766,7 +766,8 @@ async def _write_answer(chat: UserChatModel, question: str, history: list,
             on_token(market_data.NO_PICKS_REPLY)
         return market_data.NO_PICKS_REPLY, False, []
     with tracing.span("market_data") as step:
-        market = await market_data.lookup(question, previous)
+        market = await market_data.lookup(question, market_data.earlier_stock_question(
+            [m.content for m in history if isinstance(m, HumanMessage)]) or previous)
         step.set_attribute("sources", len(market))
     if market and market_data.is_enough(question):
         web_searched, web_results = True, market

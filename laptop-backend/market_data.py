@@ -28,7 +28,7 @@ TIMEOUT = 20
 MAX_SYMBOLS = 3
 
 _INTENT = re.compile(
-    r"\b(share price|stock price|closing price|price of|quote|shares?|stock|buy|sell|hold|invest|outlook|forecast|"
+    r"\b(share price|stock price|closing price|price of|quote|shares?|stock|buy|sell|hold|invest|recommend\w*|outlook|forecast|"
     r"predict(ion)?|target|perform(ance|ing)?|trading at|worth per share|ka bhaa?v|next (few |\d+ )?years?|sensex|nifty|"
     r"(?:today|day|intraday)(?:['’]s)? (?:high|low)|(?:high|low) today)\b",
     re.IGNORECASE)
@@ -39,7 +39,7 @@ _INDEX = re.compile(r"\b(bank ?nifty|nifty(?: ?50)?|sensex|nasdaq|s&p ?500|dow)\
 _INDEX_SYMBOLS = {"banknifty": "BANKNIFTY", "nifty": "NIFTY", "nifty50": "NIFTY", "sensex": "SENSEX",
                   "nasdaq": "NASDAQ", "s&p500": "SP500", "dow": "DOW"}
 _NOT_TICKERS = web_search._NOT_TICKERS | {"BSE", "NSE", "US", "USA", "UK", "USD", "INR", "RS", "IPO", "ETF",
-                                          "RSI", "PE", "EPS", "CEO", "NYSE", "SIP", "FD", "IT", "I"}
+                                          "RSI", "PE", "EPS", "CEO", "NYSE", "SIP", "FD", "IT", "I", "LSE"}
 # "Infosys share price", "share price of Tata Motors": the company is looked up by name.
 _NAMED = (re.compile(r"\b(?:share|stock) price of ([A-Z][\w&.-]*(?: [A-Z][\w&.-]*){0,3})"),
           re.compile(r"\b([A-Z][\w&.-]*(?: [A-Z][\w&.-]*){0,3}) (?:share|stock)s?\b"),
@@ -76,10 +76,27 @@ def history_period(question: str) -> tuple[str, str] | None:
                  if re.search(pattern, question, re.IGNORECASE)), ("1y", "year"))
 
 
+# The exchanges market-data serves. "US" stands for NYSE and Nasdaq together, as the server takes it.
+# The Indian ones count wherever they appear; the others only after a word like "on" or "in", since
+# "Singapore Airlines" or "Paris" may be a company or a place.
+_EXCHANGE = re.compile(
+    r"\b(?P<us>nasdaq listed|on nasdaq|nyse|us stock|us market)\b"
+    r"|\b(?P<india>nse|bse)\b"
+    r"|\b(?:on|in|at|from|listed on) (?:the )?(?P<other>lse|tokyo|hong ?kong|shanghai|shenzhen|toronto|australia|xetra|paris|singapore)\b",
+    re.IGNORECASE)
+
+
+def asked_exchange(text: str) -> str | None:
+    """The exchange a question names ("on BSE", "in Tokyo"; the last one if several), else None."""
+    found = list(_EXCHANGE.finditer(text))
+    if not found:
+        return None
+    last = found[-1]
+    return "US" if last["us"] else (last["india"] or last["other"]).upper().replace(" ", "")
+
+
 def _exchange(text: str) -> str:
-    if re.search(r"\b(nasdaq listed|on nasdaq|nyse|us stock|us market)\b", text, re.IGNORECASE):
-        return "US"
-    return "BSE" if re.search(r"\bBSE\b", text) else "NSE"
+    return asked_exchange(text) or "NSE"
 
 
 def price_label(day: str, exchange: str, now: datetime | None = None) -> str:
@@ -129,6 +146,74 @@ def symbols(question: str) -> list[str]:
         rest = _INDEX.sub(" ", question)
         found += [w for w in re.findall(r"\b[A-Z]{2,10}\b", rest) if w not in _NOT_TICKERS]
     return list(dict.fromkeys(found))[:MAX_SYMBOLS]
+
+
+_VS = re.compile(r"\bvs\b\.?|\bversus\b", re.IGNORECASE)
+_AROUND_ITEM = _QUESTION_WORDS | {"compare", "and", "or", "stock", "stocks", "share", "shares", "price", "prices",
+                                  "performance", "chart", "graph", "closing", "now", "change", "changes", "changed", "move", "moved", "for", "about",
+                                  "recommendation", "recommendations", "recommend", "recommended", "rating", "signal", "signals", "on", "in"}
+_RECOMMENDATION = re.compile(r"\b(recommend\w*|rating|signals?)\b", re.IGNORECASE)
+
+
+def _as_symbol(item: str) -> str | None:
+    """An index or a capital ticker written as it is ("Nifty", "TCS"), else None."""
+    if index := _INDEX_SYMBOLS.get(re.sub(r"\s", "", item).lower()):
+        return index
+    return item if re.fullmatch(r"[A-Z]{2,10}", item) and item not in _NOT_TICKERS else None
+
+
+def compared_items(question: str) -> list[str]:
+    """The items of "A vs B vs C" in order, each a ticker, an index or a company name ("Techm").
+    [] unless it reads as a stock question: all in capitals says nothing about names, and
+    "Python vs Java" has neither a ticker nor a price word."""
+    parts = _VS.split(question)
+    if len(parts) < 2 or question == question.upper():
+        return []
+    items = []
+    for number, part in enumerate(parts):
+        words = re.findall(r"[\w&.'’-]+", part)
+        # Around "vs" sits the item; the rest of the part is the question ("What is", "price today").
+        words = words[-4:] if number == 0 else words[:4]
+        while words and words[0].lower() in _AROUND_ITEM:
+            words.pop(0)
+        if number:  # what follows the item starts at the first such word: "Reliance stock price look today"
+            words = next(([w for w in words[:at]] for at, w in enumerate(words) if at and w.lower() in _AROUND_ITEM), words)
+        while words and words[-1].lower().rstrip(".") in _AROUND_ITEM:
+            words.pop()
+        if words:
+            items.append(" ".join(words).rstrip("."))
+    items = list(dict.fromkeys(items))[:MAX_SYMBOLS]
+    if len(items) < 2 or not (_INTENT.search(question) or any(_as_symbol(item) for item in items)):
+        return []
+    return items
+
+
+def earlier_stock_question(questions: list[str]) -> str | None:
+    """The latest of the chat's earlier questions that names a stock, for a follow-up ("what are the
+    recommendations for 3 of them?"). Not simply the last question: asked twice, or after a remark
+    with no stock in it, that one names nothing."""
+    return next((q for q in reversed(questions) if symbols(q) or company_name(q) or compared_items(q)), None)
+
+
+async def _resolve(mcp, item: str, exchange: str) -> str | None:
+    """The symbol of one compared item: an index or ticker as written, else the listing whose name
+    starts like it ("Techm" is Tech Mahindra). None when nothing close is listed, so that a loose
+    search match is never taken for the company asked about."""
+    if symbol := _as_symbol(item):
+        return symbol
+    try:
+        matches = await _call(mcp, "search_stocks", query=item, exchange=exchange)
+    except Exception as exc:
+        log.warning("Market data search for %r failed: %s", item, exc)
+        return None
+    key = re.sub(r"[^a-z0-9]", "", item.lower())
+    for match in [matches] if isinstance(matches, dict) else matches or []:
+        name = f"{match.get('name', '')} {match.get('symbol', '')}".lower()
+        if key and (re.sub(r"[^a-z0-9]", "", name).startswith(key)
+                    or all(any(w.startswith(part) for w in re.findall(r"[a-z0-9]+", name))
+                           for part in re.findall(r"[a-z0-9]+", item.lower()))):
+            return match["symbol"]
+    return None
 
 
 def company_name(question: str) -> str | None:
@@ -392,7 +477,7 @@ _COMPARE = re.compile(r"\bvs\b\.?|\bversus\b|\bcompare\b", re.IGNORECASE)
 
 
 def compares_stocks(question: str) -> bool:
-    return bool(_COMPARE.search(question)) and len(symbols(question)) >= 2
+    return bool(_COMPARE.search(question)) and (len(symbols(question)) >= 2 or len(compared_items(question)) >= 2)
 
 
 async def lookup(question: str, previous: str | None = None) -> list[dict]:
@@ -414,22 +499,32 @@ async def lookup(question: str, previous: str | None = None) -> list[dict]:
             and re.search(r"\b(?i:it|its|they|their|them|that company)\b|\b(BUY|HOLD|SELL)\b|^(?i:why (buy|hold|sell))\b",
                           question):
         subject = previous
-    names, company, exchange = symbols(subject), company_name(subject), _exchange(subject)
-    if not names and not company:
+    names, company = symbols(subject), company_name(subject)
+    # A follow-up ("the same on BSE") names its own exchange; otherwise the earlier question's.
+    exchange = asked_exchange(question) or _exchange(subject)
+    items = compared_items(subject)
+    if not names and not company and not items:
         return []
     try:
         async with session() as mcp:
-            if not names:
+            unknown: list[str] = []
+            if items:
+                resolved = await asyncio.gather(*(_resolve(mcp, item, exchange) for item in items))
+                unknown = [item for item, symbol in zip(items, resolved) if not symbol]
+                names = list(dict.fromkeys(symbol for symbol in resolved if symbol))
+            elif not names:
                 matches = await _call(mcp, "search_stocks", query=company, exchange=exchange)
                 # A one-item list arrives as the item itself from some MCP versions.
                 matches = [matches] if isinstance(matches, dict) else matches
                 names = [matches[0]["symbol"]] if matches else []
             outlook = web_search.is_outlook(question)
             found = await asyncio.gather(*(_source(mcp, s, exchange, outlook, asked_date(question), history_period(question),
-                                                   asks_day_range(question), web_search.asks_direction(question))
+                                                   asks_day_range(question),
+                                                   web_search.asks_direction(question)
+                                                   or (len(items) > 1 and not _RECOMMENDATION.search(question)))
                                            for s in names))
             # Said outright: asked to compare, the model made figures up for the missing one.
-            missing = [s for s, source in zip(names, found) if not source]
+            missing = unknown + [s for s, source in zip(names, found) if not source]
             if missing and (priced := [source for source in found if source]):
                 priced[-1]["content"] += (f"\nNo market data for {', '.join(missing)} ({exchange}): the symbol "
                                           "may be wrong, renamed or no longer listed.")
