@@ -3,6 +3,7 @@
 Only totals: no questions, answers or names. Chats in Deleted are counted until they are purged.
 Response times aren't stored, so there are none here."""
 
+from collections import Counter
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import case, func, or_, select
@@ -50,12 +51,15 @@ async def report(db: AsyncSession, days: int, user_id=None, max_regenerations: i
         .where(*scope(MessageModel)).group_by(day).order_by(day.desc())
     )).all()
 
-    by_model = (await db.execute(
+    # "fast-ai" and "fast-ai:latest" are one model: Ollama's default tag is left off.
+    by_model: Counter = Counter()
+    for model_id, answers in (await db.execute(
         select(UserChatModel.model_id, func.count())
         .join(MessageModel, MessageModel.chat_id == UserChatModel.id)
         .where(*scope(MessageModel), is_answer)
-        .group_by(UserChatModel.model_id).order_by(func.count().desc())
-    )).all()
+        .group_by(UserChatModel.model_id)
+    )).all():
+        by_model[model_id.removesuffix(":latest")] += answers
 
     documents = (await db.execute(select(func.count()).select_from(ChatDocumentModel).where(
         *scope(ChatDocumentModel), ChatDocumentModel.status != "replaced"))).scalar_one()
@@ -65,5 +69,5 @@ async def report(db: AsyncSession, days: int, user_id=None, max_regenerations: i
     return UsageReport(
         days=days, documents=documents, **dict(zip(keys, totals)),
         by_day=[UsageDay(date=d, questions=q, users=u) for d, q, u in by_day],
-        by_model=[UsageModel(model_id=m, answers=a) for m, a in by_model],
+        by_model=[UsageModel(model_id=m, answers=a) for m, a in by_model.most_common()],
     )
