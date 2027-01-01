@@ -13,7 +13,18 @@ from fastapi import FastAPI, Request
 from fastapi.responses import ORJSONResponse
 from routers import admin, auth, chats, sso, collections, market
 
-app = FastAPI(title="Laptop Dev Backend Engine", default_response_class=ORJSONResponse)
+
+
+def _on(name: str) -> bool:
+    return os.environ.get(name, "").strip().lower() in ("1", "true", "yes")
+
+
+# The interactive API pages (/docs, /redoc, /openapi.json) list every route to anyone who can reach
+# the backend, so they are off unless API_DOCS=true.
+_docs = _on("API_DOCS")
+app = FastAPI(title="Laptop Dev Backend Engine", default_response_class=ORJSONResponse,
+              docs_url="/docs" if _docs else None, redoc_url="/redoc" if _docs else None,
+              openapi_url="/openapi.json" if _docs else None)
 
 # One line per request from laptop-frontend (through its proxy): method, path, status and how long the
 # backend took, e.g. "POST /chats/<id>/messages -> 201 in 48213 ms" (answers on CPU take a while).
@@ -38,13 +49,21 @@ if LOG_REQUEST_TIMING:
                                 (time.perf_counter() - started) * 1000,
                                 "" if question is None else tracing.question_for_log(question))
 
+
+
+def install_routers(target: FastAPI, legacy_password_auth: bool) -> None:
+    """The routes. Sign-in is authentik's (routers/sso.py) and every other route asks who is calling
+    (sessions.current_user). routers/auth.py is the older password system: it has no check on who
+    is calling (anyone could register accounts, list users or trigger emails), nothing in this stack
+    uses it, so it is only there with LEGACY_PASSWORD_AUTH=true."""
+    if legacy_password_auth:
+        target.include_router(auth.router)
+    for router in (chats, sso, admin, collections, market):
+        target.include_router(router.router)
+
+
 # API only: the chat UI is the separate laptop-frontend app.
-app.include_router(auth.router)
-app.include_router(chats.router)
-app.include_router(sso.router)
-app.include_router(admin.router)
-app.include_router(collections.router)
-app.include_router(market.router)
+install_routers(app, _on("LEGACY_PASSWORD_AUTH"))
 
 @app.get("/health")
 async def health_check():
