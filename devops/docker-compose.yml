@@ -931,6 +931,9 @@ services:
       # Requests a minute (the server's default is 60): each chart range or price question takes
       # several, all from laptop-backend's one address.
       - RATE_LIMIT=${MARKET_DATA_RATE_LIMIT:-600}
+      # Where prices come from (only yfinance so far, which needs no key).
+      - MARKET_DATA_PROVIDER=${MARKET_DATA_PROVIDER:-yfinance}
+      - MARKET_DATA_PROVIDER_KEY=${MARKET_DATA_PROVIDER_KEY:-}
     # The server accepts any caller when the key is empty, so refuse to start without one.
     command: ["sh", "-c", 'test -n "$$MCP_API_KEY" || { echo "Set MARKET_DATA_API_KEY in .env"; exit 1; }; exec python server.py --http']
     networks:
