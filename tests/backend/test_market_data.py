@@ -187,6 +187,11 @@ async def test_comparing_two_stocks_says_which_has_no_data(monkeypatch):
     assert market_data.is_enough("What is INFY vs LTI ?")
 
 
+def test_the_exchange_is_read_however_it_is_typed():
+    assert market_data._exchange("On bSE what was the change of TCS?") == "BSE"
+    assert market_data._exchange("TCS on BSE") == "BSE" and market_data._exchange("TCS price") == "NSE"
+
+
 def test_the_items_of_a_vs_question():
     items = market_data.compared_items
     assert items("TCS vs LTIM vs Techm") == ["TCS", "LTIM", "Techm"]

@@ -79,7 +79,7 @@ def history_period(question: str) -> tuple[str, str] | None:
 def _exchange(text: str) -> str:
     if re.search(r"\b(nasdaq listed|on nasdaq|nyse|us stock|us market)\b", text, re.IGNORECASE):
         return "US"
-    return "BSE" if re.search(r"\bBSE\b", text) else "NSE"
+    return "BSE" if re.search(r"\bBSE\b", text, re.IGNORECASE) else "NSE"
 
 
 def price_label(day: str, exchange: str, now: datetime | None = None) -> str:
