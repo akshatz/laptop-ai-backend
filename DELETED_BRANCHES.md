@@ -179,6 +179,7 @@ For a branch with two PRs, the last commit belongs to the later one.
 | `docs/roadmap-mcp` | `c5bf32a6005a64e86d158c99eec62a0b5cbc9c42` | #163 | 2027-01-01 | 2027-01-01 | ROADMAP: where step 6 (MCP server) stands |
 | `feat/import-openwebui-files` | `c498b4087d8547f54203e4d34e624abf5d55c4fd` | #164 | 2027-01-01 | 2027-01-01 | Copy Open WebUI's files and knowledge collections |
 | `docs/family-guide` | `29a18e23527c31427b44187e78eeca197d6dd4e2` | #165 | 2027-01-01 | 2027-01-01 | A guide to the family chat, for family members |
+| `fix/price-answers-with-documents` | `821154d531085c9dff3b3e20afe2f38af556f4d0` | #166 | 2027-01-01 | 2027-01-01 | Answer price questions with the market figures even when the chat has documents |
 <!-- deleted-branches:end -->
 
 ## Updating this list
