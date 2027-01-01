@@ -14,6 +14,7 @@ from sqlalchemy import and_, case, delete, exists, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased, defer
 import answer_chart
+import answer_reuse
 import chat_service
 import db
 import file_text
@@ -210,6 +211,8 @@ async def rate_message(chat_id: uuid.UUID, message_id: uuid.UUID, payload: Messa
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Choose 👍 or 👎.")
     message.feedback = payload.rating
     message.feedback_comment = (payload.comment or "").strip() or None
+    if payload.rating == -1:
+        await answer_reuse.disliked(db, message)
     await db.commit()
     await db.refresh(message)
     asked = (await db.execute(
@@ -712,7 +715,7 @@ async def _generate(*args, **kwargs) -> tuple[str, bool, list[dict]]:
 async def _write_answer(chat: UserChatModel, question: str, history: list,
                     rejected: tuple[str, str | None] | None = None,
                     on_token=None, found: dict | None = None,
-                    on_status=lambda text: None) -> tuple[str, bool, list[dict]]:
+                    on_status=lambda text: None, reused: MessageModel | None = None) -> tuple[str, bool, list[dict]]:
     """One answer to `question`: the chat's document chunks from Milvus, web results when the
     question needs them (web_search.needs_web_search), then the chat's model with `history`
     (sources-only prompt for those factual questions when ANSWER_FROM_SOURCES_ONLY).
@@ -725,6 +728,13 @@ async def _write_answer(chat: UserChatModel, question: str, history: list,
     # The internal id only, never a name or email: enough to filter traces by person.
     tracing.current().set_attribute("user_id", str(chat.user_id))
     tracing.add_text("question", question)
+    if reused:
+        content, web_results = answer_reuse.text(reused), list(reused.web_sources or [])
+        if found is not None:
+            found.update(web_searched=bool(reused.web_searched), web_results=web_results)
+        if on_token:
+            on_token(content)
+        return content, bool(reused.web_searched), web_results
     on_status("Checking your documents…")
     try:
         with tracing.span("documents") as step:
@@ -845,7 +855,13 @@ def _count_tokens(step, message) -> None:
         step.set_attribute("output_tokens", usage_data["output_tokens"])
 
 def _without_stray_refusal(content: str) -> str:
-    """Drops a closing "I couldn't find this…" line that the small model adds under a real answer."""
+    """Drops a closing "I couldn't find this…" that the small model adds to a real answer, on its
+    own line or after the last sentence."""
+    text = content.rstrip()
+    tail = text[-len(NO_SOURCES_REPLY):].replace("’", "'")
+    before = text[:-len(NO_SOURCES_REPLY)].rstrip()
+    if tail == NO_SOURCES_REPLY and before.endswith((".", "!", "?", "]")):
+        return before
     lines = content.rstrip().split("\n")
     if len(lines) > 1 and _no_answer(lines[-1].strip()):
         return "\n".join(lines[:-1]).rstrip()
@@ -891,7 +907,7 @@ def _check_not_answering(chat_id: uuid.UUID) -> None:
     if chat_id in _RUNNING:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This chat is still being answered.")
 
-def _stream(chat: UserChatModel, question: str, history: list, save, rejected=None) -> StreamingResponse:
+def _stream(chat: UserChatModel, question: str, history: list, save, rejected=None, reused=None) -> StreamingResponse:
     """_generate as NDJSON lines: {"type": "status", "text": …} for each step (searching, writing),
     {"type": "token", "text": …} as the model writes, then
     {"type": "done", "message": …} or {"type": "error", "detail": …}. `save(session, content, web)`
@@ -908,7 +924,7 @@ def _stream(chat: UserChatModel, question: str, history: list, save, rejected=No
     def on_status(text: str) -> None:
         queue.put_nowait({"type": "status", "text": text})
 
-    generation = asyncio.create_task(_generate(chat, question, history, rejected, on_token, found, on_status))
+    generation = asyncio.create_task(_generate(chat, question, history, rejected, on_token, found, on_status, reused))
     _RUNNING[chat.id] = generation
 
     async def job() -> None:
@@ -1025,6 +1041,9 @@ async def send_message(chat_id: uuid.UUID, payload: MessageCreate, stream: bool 
         question = " ".join(payload.content.split())
         chat.title = question if len(question) <= 60 else question[:57].rstrip() + "…"
 
+    first = not stored
+    reused = await answer_reuse.find(db, chat, payload.content, history)
+
     user_message = MessageModel(
         chat_id=chat_id,
         user_id=chat.user_id,
@@ -1040,16 +1059,21 @@ async def send_message(chat_id: uuid.UUID, payload: MessageCreate, stream: bool 
         async def save(session: AsyncSession, content: str, web: dict) -> MessageModel:
             message = MessageModel(chat_id=chat_id, user_id=owner_id, role="assistant",
                                    content=content or STOPPED_REPLY, **web)
+            # A stopped answer is half an answer: never reused.
+            complete = not _RUNNING[chat_id].cancelled()
             session.add(message)
+            if complete and content and not _no_answer(content):
+                await session.flush()
+                await answer_reuse.remember(session, chat, payload.content, history, message)
             await session.execute(update(UserChatModel).where(UserChatModel.id == chat_id)
                                   .values(updated_at=datetime.utcnow()))
             await session.commit()
             await session.refresh(message)
             return message
 
-        return _stream(chat, payload.content, history, save)
+        return _stream(chat, payload.content, history, save, reused=reused)
 
-    content, web_searched, web_results = await _generate(chat, payload.content, history)
+    content, web_searched, web_results = await _generate(chat, payload.content, history, reused=reused)
 
     assistant_message = MessageModel(
         chat_id=chat_id,
@@ -1060,6 +1084,9 @@ async def send_message(chat_id: uuid.UUID, payload: MessageCreate, stream: bool 
     )
     db.add(assistant_message)
     chat.updated_at = datetime.utcnow()
+    if not _no_answer(content):
+        await db.flush()
+        await answer_reuse.remember(db, chat, payload.content, history, assistant_message)
     await db.commit()
     await db.refresh(assistant_message)
 

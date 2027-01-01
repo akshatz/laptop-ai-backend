@@ -94,8 +94,8 @@ All services share the `ai-network` Docker bridge network, orchestrated via [dev
 | `openbao` | Secrets storage (Postgres creds, AppRole broker) | 8200 |
 | `passbolt-db` | MariaDB for Passbolt (dedicated, separate from postgres-db), opt-in with it | (internal) |
 | `passbolt` | Password manager, opt-in (`--profile passbolt`) | 8443 → 443 |
-| `laptop-backend` | FastAPI app: auth, chats, RAG document ingestion | 8011 → 8000 |
-| `laptop-frontend` | React (Vite + TypeScript) chat UI for laptop-backend, a separate app in [laptop-frontend/](laptop-frontend/): sign-in through authentik (same account as Open WebUI), chats, documents; Vite's development server forwards `/api/*` to laptop-backend (see [docs/laptop-frontend.md](docs/laptop-frontend.md)) | 8012 |
+| `laptop-backend` | FastAPI app: auth, chats, RAG document ingestion, document collections shared across chats, reuse of recent answers | 8011 → 8000 |
+| `laptop-frontend` | React (Vite + TypeScript) chat UI for laptop-backend, a separate app in [laptop-frontend/](laptop-frontend/): sign-in through authentik (same account as Open WebUI), chats, documents, collections; Vite's development server forwards `/api/*` to laptop-backend (see [docs/laptop-frontend.md](docs/laptop-frontend.md)) | 8012 |
 | `market-data` | Stock and index prices, history, news and a rule-based signal as an MCP server, built from the separate `market-data-mcp` repository; needs `MARKET_DATA_API_KEY`; `laptop-backend` asks it about share and index prices | 127.0.0.1:8013 → 8000 |
 | `openobserve` | O2 observability platform: logs, audit trails and one trace per laptop-backend answer ([Tracing](docs/laptop-backend.md#tracing); see [Logs in OpenObserve](docs/observability.md#logs-in-openobserve)) | 5080 |
 | `openwebui-audit-shipper` | OpenTelemetry Collector shipping Open WebUI's audit log (who did what) and query log to O2 | (internal) |

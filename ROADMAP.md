@@ -36,7 +36,7 @@ Also built 2026-12-27, outside this table (#126): web sources stored with each a
 | 5 | **"My usage" for everyone, KPI page for admins** | 2–3 h | 28–29 Nov | built 2026-12-28 (#145, under Management in the sidebar; browser check pending) |
 | 6 | **Search across chats** (Postgres full-text) | 1.5–2 h | 28–29 Nov | built 2026-12-27 (#130; browser check pending) |
 | 7 | **Edit a question and ask again** (earlier answers kept) | 2 h | 5–6 Dec | built 2026-12-27: the latest question can be edited, the old question and answer stay under ‹ › (#132, #133; browser check pending) |
-| 8 | **Knowledge shared across chats** (collections picked per chat) | 3–4 h | 5–6 Dec | |
+| 8 | **Knowledge shared across chats** (collections picked per chat) | 3–4 h | 5–6 Dec | built 2027-01-01 as Collections (browser check pending) |
 | 9 | **Banners, per-user permissions, groups** | 3–4 h | 12–13 Dec | |
 | 10 | **Move existing Open WebUI data across** (chats, feedback) | 2–4 h | 12–13 Dec | copied 2026-12-28 (`openwebui_import.py`: 20 chats, 4 ratings; run again at the switch; browser check pending) |
 

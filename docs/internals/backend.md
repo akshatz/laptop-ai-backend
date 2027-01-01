@@ -15,6 +15,10 @@ Notes for working on this area, moved from CLAUDE.md.
 - `database/alembic/` — Alembic migrations against `init_db.py`'s models. Build context for `laptop-backend`'s image is the repo root so this directory can be copied into it.
 - `database/init-openwebui-db.sh` — Postgres init script (auto-run on first `postgres-db` start only) that creates the separate `open_webui` database.
 
+## Collections and reused answers (2027-01-01)
+
+`routers/collections.py`: collections only list documents; retrieval adds `(chat_id, source)` pairs of the picked ones to the Milvus filter, so nothing is embedded twice. `answer_reuse.py`: `answer_cache` points at a message, never copies it; it is shared by all users, so its key must hold everything that shapes an answer (question, history, documents, model): add to the key anything new that does. Only completed answers are recorded; changing facts, 👎 and edited questions are excluded.
+
 ## Market data (2026-12-28)
 
 `market_data.py` picks the MCP tool itself (no model tool calling yet; ROADMAP step 5 still needs evals for that). It posts `tools/call` straight to the stateless server, so no MCP client dependency. Sources are merged into `web_results`, and `web_searched` is true when only market data was used.
