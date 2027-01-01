@@ -176,6 +176,7 @@ For a branch with two PRs, the last commit belongs to the later one.
 | `feat/log-questions` | `7953fd9ba50eb459ea91989a685a68d0c3ceaadf` | #160 | 2027-01-01 | 2027-01-01 | Show the question on the POST request's log line |
 | `feat/markdown-answers` | `f22066aeffbe2ff60debb5fc65e4627239d3b27f` | #161 | 2027-01-01 | 2027-01-01 | laptop-frontend: show answers as Markdown |
 | `feat/mcp-client` | `289e343ac4885ef1f9048cc0fbefc73b307ecdd4` | #162 | 2027-01-01 | 2027-01-01 | laptop-backend: use the MCP client for market data |
+| `docs/roadmap-mcp` | `c5bf32a6005a64e86d158c99eec62a0b5cbc9c42` | #163 | 2027-01-01 | 2027-01-01 | ROADMAP: where step 6 (MCP server) stands |
 <!-- deleted-branches:end -->
 
 ## Updating this list
