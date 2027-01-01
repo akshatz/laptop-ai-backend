@@ -2,6 +2,8 @@ import { Fragment, useEffect, useRef, useState, type FormEvent, type KeyboardEve
 import { copyText } from '../copy';
 import { chime, prepareSound } from '../sound';
 import AnswerChartView from './AnswerChartView';
+import PriceChart, { ExchangeSelect, quoteSymbols } from './PriceChart';
+import CompareChart from './CompareChart';
 import DocumentsView, { MAX_BYTES, MAX_FILES } from './DocumentsView';
 import FeedbackView from './FeedbackView';
 import HelpButton from './HelpButton';
@@ -867,7 +869,15 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
                     ) : (
                       <div className="bubble">{(t => (m.role === 'assistant' ? <Markdown text={t} sources={shown.web_sources ?? m.web_sources} /> : t))(m.id && m.id === regenerating && (partial || shown.content === STOPPED) ? partial : shown.content)}</div>
                     )}
-                    {latest && m.chart && !(m.id === regenerating && partial) && <AnswerChartView chart={m.chart} />}
+                    {latest && m.role === 'assistant' && !(m.id && m.id === regenerating)
+                      && <ExchangeSelect sources={m.web_sources ?? []} disabled={busy} onPick={ask}
+                        question={messages.slice(0, i).reverse().find(x => x.role === 'user')?.content ?? ''} />}
+                    {latest && m.chart && !(m.id === regenerating && partial) && quoteSymbols(m.web_sources ?? []).length < 2
+                      && <AnswerChartView chart={m.chart} />}
+                    {latest && m.role === 'assistant' && !(m.id && m.id === regenerating)
+                      && quoteSymbols(m.web_sources ?? []).length > 1 && <CompareChart symbols={quoteSymbols(m.web_sources ?? [])} />}
+                    {latest && m.role === 'assistant' && !(m.id && m.id === regenerating)
+                      && quoteSymbols(m.web_sources ?? []).map(s => <PriceChart key={s} symbol={s} />)}
                     {m.id && m.id === regenerating && !partial && step && <div className="sources">{step}</div>}
                     {m.role === 'user' && (
                       <div className="msg-actions">

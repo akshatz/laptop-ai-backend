@@ -13,6 +13,7 @@ OpenObserve (http://localhost:5080, **Logs**) collects these streams:
 | `openbao_audit` | `openbao-audit-shipper` | Who read or changed which OpenBao secret path, from where, and errors such as `permission denied`. Secret values and tokens are HMAC-hashed by OpenBao |
 | `laptop_backend` | `app-log-shipper` | laptop-backend's log file (needs `LOG_FILE`; `LOG_LEVEL` decides what is in it), personal data masked |
 | `laptop_frontend` | `app-log-shipper` | laptop-frontend's console output, such as proxy errors while the backend is down; not masked |
+| `market_data` | `app-log-shipper` | market-data's console output: MCP requests and errors; not masked |
 | `authentik_events` | `authentik-events-shipper` | Logins, failed logins, logouts, password and MFA changes (below) |
 
 ### Email alerts

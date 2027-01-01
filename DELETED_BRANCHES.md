@@ -183,6 +183,17 @@ For a branch with two PRs, the last commit belongs to the later one.
 | `feat/getting-started-help` | `ec9ae0c58f0da8ed7f1f452fa0b011998a4ea544` | #167 | 2027-01-01 | 2027-01-01 | laptop-frontend: ⓘ button with getting-started instructions |
 | `fix/kpi-duplicate-model` | `6f9c61293d65b5526e6048575b387f34bae8f0ab` | #168 | 2027-01-01 | 2027-01-01 | KPI: count a model with and without its :latest tag as one |
 | `fix/one-card-per-person` | `db1dc629e314e8e4d9c346ae950682384d7b6088` | #170 | 2027-01-01 | 2027-01-01 | Signed-in users: one card per person, and a new sign-in replaces the browser's session |
+| `feat/market-data-logs` | `4ef6f5caacf17cf7c4b500369dc25c17f6be73bc` | #172 | 2027-01-01 | 2027-01-01 | Send market-data's logs to OpenObserve |
+| `fix/closing-price-uses-market-data` | `537f6ec09631cc67e457b59d3389d1393dfc31f2` | #173 | 2027-01-01 | 2027-01-01 | Answer closing price and day high/low from market-data |
+| `fix/closing-price-uses-market-data` | `c0463089078ea1280ccd40fad2735f2707b4b5f3` | #173, #174 | 2027-01-01 | 2027-01-01 | Analyse "will it rise or fall" price questions |
+| `feat/price-chart` | `3a15c1992012b48379ae041caaaa28e3cc682c94` | #175 | 2027-01-01 | 2027-01-01 | Price charts and stock comparisons |
+| `feat/market-data-provider-env` | `1ac6e4de20e80ee291123dc6203bddf67c6abcc5` | #176 | 2027-01-01 | 2027-01-01 | market-data: pass the price source from .env; update the roadmap |
+| `fix/remove-collection-picker` | `db8d833c502703aa24c671c8168c214677837b65` | #177 | 2027-01-01 | 2027-01-01 | Remove the collection picker, and tag "This window" in Signed-in users |
+| `fix/remove-collection-picker` | `8a069afe32d7842b0e2a6027a8977219e608d2a4` | #177, #178 | 2027-01-01 | 2027-01-01 | Roadmap: record what #177 merged |
+| `fix/old-webui-address-redirect` | `1be6cd24564c2e52ff087645cbb03f92298bc6a5` | #179 | 2027-01-01 | 2027-01-01 | Send Open WebUI's address and authentik's root to laptop-frontend |
+| `fix/compare-company-names` | `2cdc661957f3525dc752a8669b77e2808f343d34` | #180 | 2027-01-01 | 2027-01-01 | Comparisons by name, follow-ups, and an exchange dropdown (any exchange market-data serves) |
+| `fix/exchange-own-question` | `739424e9dc33e780d5d7ed385a3765a33752d3b9` | #181 | 2027-01-01 | 2027-01-01 | Exchange dropdown re-asks your own question; a company not listed on the exchange is said so |
+| `docs/roadmap-exchange` | `7997a816d8bde9097cebe74c40654a6ed04e53f0` | #182 | 2027-01-01 | 2027-01-01 | Roadmap: #179 to #181 merged, what is still open |
 <!-- deleted-branches:end -->
 
 ## Updating this list

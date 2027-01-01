@@ -7,7 +7,9 @@ from langchain_core.documents import Document
 
 import answer_chart
 import chart_figures
+import answer_chart
 import market_data
+from routers import chats
 import mcp_mock
 import routers.chats
 import web_search
@@ -79,6 +81,261 @@ async def test_lookup_calls_the_tools_with_the_key(monkeypatch):
 
     assert calls == ["get_quote", "get_recommendation"]
     assert "409.6" in source["content"] and "BUY" in source["content"]
+    assert await market_data.lookup("What is BEL closing price?")
+
+
+async def test_a_day_high_question_gets_that_days_range(monkeypatch):
+    def handler(request):
+        params = json.loads(request.content)["params"]
+        return _reply({
+            "get_quote": {"symbol": "^BSESN", "name": "SENSEX", "date": "2027-01-01", "close": 82175.54},
+            "get_recommendation": {"text": "BUY: trend up.", "note": "Not investment advice."},
+            "get_price_history": [{"date": "2027-01-01", "close": 82175.54, "high": 82373.7, "low": 81782.66}],
+        }[params["name"]])
+
+    _server(monkeypatch, handler)
+    [source] = await market_data.lookup("What was the today's sensex's high ?")
+
+    assert "day's high 82373.7, day's low 81782.66" in source["content"]
+    assert not market_data.asks_day_range("Sensex 52 week high")
+
+
+async def test_a_will_it_rise_question_gets_no_buy_label(monkeypatch):
+    question = "Will Bharat Electronics Limited's stock price continue to rise?"
+
+    def handler(request):
+        params = json.loads(request.content)["params"]
+        return _reply({
+            "search_stocks": [{"symbol": "BEL"}],
+            "get_quote": {"symbol": "BEL.NS", "name": "Bharat Electronics Limited", "date": "2027-01-01",
+                          "close": 404.75},
+            "get_recommendation": {"text": "50-day closing high 426.90, low 362.00. BUY: trend up.",
+                                   "note": "Not investment advice."},
+            "get_price_history": [{"date": "2027-01-01", "close": 404.75}],
+        }[params["name"]])
+
+    _server(monkeypatch, handler)
+    [source] = await market_data.lookup(question)
+
+    assert "426.90" in source["content"] and "BUY" not in source["content"]
+    assert not market_data.is_enough(question)  # forecasts are searched for too
+
+
+def test_the_price_is_the_last_line_of_a_direction_answer():
+    head, tail = chats._trend_and_price([{"content": "BEL closing price on 2027-01-01: 404.75.\nRSI is 36."}])
+
+    assert head == "**Trend (from the market data)**\n\nRSI is 36. [1]\n\n"
+    assert tail.strip() == "BEL closing price on 2027-01-01: 404.75. [1]"
+
+
+async def test_chart_points_for_a_day_and_the_year_so_far(monkeypatch):
+    def handler(request):
+        params = json.loads(request.content)["params"]
+        return _reply({
+            "get_intraday": [{"time": "2027-01-01 09:15", "close": 402.3, "high": 403.0, "low": 402.0},
+                             {"time": "2027-01-01 09:20", "close": 402.0, "high": 402.4, "low": 401.6}],
+            "get_price_history": [{"date": "2026-12-31", "close": 406.3}, {"date": "2027-01-01", "close": 404.75}],
+        }[params["name"]])
+
+    _server(monkeypatch, handler)
+    market_data._CHART_CACHE.clear()
+    day = await market_data.chart_points("BEL.NS", "1d")
+    year = await market_data.chart_points("BEL.NS", "ytd")
+
+    assert day["previous_close"] == 406.3 and day["points"][0]["at"] == "2027-01-01 09:15"
+    assert [p["at"] for p in year["points"]] == ["2026-12-31", "2027-01-01"]
+    assert year["previous_close"] == 406.3
+
+
+async def test_a_chart_range_just_fetched_is_not_asked_for_again(monkeypatch):
+    calls = []
+
+    def handler(request):
+        calls.append(1)
+        return _reply([{"date": "2027-01-01", "close": 404.75}])
+
+    _server(monkeypatch, handler)
+    market_data._CHART_CACHE.clear()
+    first = await market_data.chart_points("BEL.NS", "5d")
+    asked = len(calls)
+
+    assert await market_data.chart_points("BEL.NS", "5d") == first and len(calls) == asked
+    market_data._CHART_CACHE.clear()
+
+
+async def test_the_chart_needs_a_sign_in_and_a_sane_symbol(client, signed_in):
+    assert (await client.get("/market/history", params={"symbol": "a b/c"})).status_code == 422
+    client.cookies.clear()
+    assert (await client.get("/market/history", params={"symbol": "BEL.NS"})).status_code == 401
+
+
+async def test_comparing_two_stocks_says_which_has_no_data(monkeypatch):
+    def handler(request):
+        params = json.loads(request.content)["params"]
+        if params["arguments"]["symbol"] == "LTI":
+            return httpx.Response(200, text='event: message\ndata: {"jsonrpc":"2.0","id":1,"result":'
+                                            '{"isError":true,"content":[{"type":"text","text":"No data"}]}}\n\n')
+        return _reply({
+            "get_quote": {"symbol": "INFY.NS", "name": "Infosys Limited", "date": "2027-01-01", "close": 1074.0},
+            "get_recommendation": {"text": "HOLD: flat.", "note": "Not investment advice."},
+        }[params["name"]])
+
+    _server(monkeypatch, handler)
+    [source] = await market_data.lookup("What is INFY vs LTI ?")
+
+    assert "1074.0" in source["content"] and "No market data for LTI (NSE)" in source["content"]
+    assert market_data.is_enough("What is INFY vs LTI ?")
+
+
+def test_every_supported_exchange_is_recognised_in_a_question():
+    asked = market_data.asked_exchange
+    assert asked("What is the share price of Infosys on NSE?") == "NSE"
+    assert asked("What is the share price of Toyota in Tokyo?") == "TOKYO"
+    assert asked("What is the share price of Tencent in Hong Kong?") == "HONGKONG"
+    assert asked("What is the share price of Shell on LSE?") == "LSE"
+    assert asked("What is the share price of Infosys on the US market?") == "US"
+    assert asked("Infosys on NSE, now on BSE") == "BSE"       # the last one named
+    # A company or place is not an exchange; the Indian ones count anywhere.
+    assert asked("What is the share price of Singapore Airlines?") is None
+    assert asked("Share price of Paris Hilton Corp") is None
+    assert market_data._exchange("TCS price") == "NSE"
+
+
+async def test_the_exchange_picked_in_the_chat_is_where_the_stocks_are_looked_up(monkeypatch):
+    searched = []
+
+    def handler(request):
+        params = json.loads(request.content)["params"]
+        arguments = params["arguments"]
+        if params["name"] == "search_stocks":
+            searched.append((arguments["query"], arguments["exchange"]))
+            return _reply([{"symbol": "7203", "name": "Toyota Motor Corporation"}])
+        searched.append((params["name"], arguments.get("exchange")))
+        return _reply({
+            "get_quote": {"symbol": "7203.T", "name": "Toyota Motor Corporation", "date": "2027-01-01", "close": 3000.0},
+            "get_recommendation": {"text": "HOLD: flat.", "note": "Not investment advice."},
+        }[params["name"]])
+
+    _server(monkeypatch, handler)
+    [source] = await market_data.lookup("What is the share price of Toyota Motor in Tokyo?")
+
+    assert "7203.T" in source["content"]
+    assert ("Toyota Motor", "TOKYO") in searched and ("get_quote", "TOKYO") in searched
+    # Two stocks, as the dropdown asks for them: each is searched on the chosen exchange.
+    searched.clear()
+    await market_data.lookup("What is the share price of Tata Consultancy Services vs Tech Mahindra on BSE?")
+    assert {q for q, exchange in searched if exchange == "BSE"} >= {"Tata Consultancy Services", "Tech Mahindra"}
+    assert not [e for q, e in searched if e == "NSE"]
+
+
+async def test_a_company_not_listed_on_the_exchange_asked_for_is_said_so(monkeypatch):
+    def handler(request):
+        params = json.loads(request.content)["params"]
+        assert params["name"] == "search_stocks" and params["arguments"]["exchange"] == "LSE"
+        return _reply([])
+
+    _server(monkeypatch, handler)
+    [source] = await market_data.lookup("What is the share price of Tata Consultancy Services on LSE?")
+
+    assert source["title"] == "Market data: Tata Consultancy Services (not listed on LSE)"
+    assert source["content"].startswith("No market data for Tata Consultancy Services on LSE")
+    assert "exchange=LSE" in source["url"] and "/quote/" not in source["url"]   # no chart for it
+    assert market_data.is_enough("What is the share price of Tata Consultancy Services on LSE?")
+    # No exchange named: nothing said here, the web search may know the company.
+    assert await market_data.lookup("What is the share price of Tata Consultancy Services?") == []
+
+
+def test_the_exchange_is_read_however_it_is_typed():
+    assert market_data._exchange("On bSE what was the change of TCS?") == "BSE"
+    assert market_data._exchange("TCS on BSE") == "BSE" and market_data._exchange("TCS price") == "NSE"
+
+
+def test_the_items_of_a_vs_question():
+    items = market_data.compared_items
+    assert items("TCS vs LTIM vs Techm") == ["TCS", "LTIM", "Techm"]
+    assert items("What is INFY vs LTI ?") == ["INFY", "LTI"]
+    assert items("On bSE what was the change of LTIM vs TCS vs techm?") == ["LTIM", "TCS", "techm"]
+    assert items("How does Tata Motors vs Reliance stock price look today?") == ["Tata Motors", "Reliance"]
+    assert items("Nifty versus Sensex") == ["Nifty", "Sensex"]
+    assert items("Recommendation for TCS vs INFY?") == ["TCS", "INFY"]
+    # Not stock questions, or nothing to say what is a name.
+    assert items("Python vs Java") == [] and items("TCS VS INFY") == [] and items("TCS stock price") == []
+
+
+async def test_a_compared_company_is_found_by_name(monkeypatch):
+    queries = []
+
+    def handler(request):
+        params = json.loads(request.content)["params"]
+        arguments = params["arguments"]
+        if params["name"] == "search_stocks":
+            queries.append(arguments["query"])
+            return _reply([{"symbol": "TECHM", "name": "Tech Mahindra Limited"}] if arguments["query"] == "Techm" else [])
+        if arguments["symbol"] == "LTIM":
+            return httpx.Response(200, text='event: message\ndata: {"jsonrpc":"2.0","id":1,"result":'
+                                            '{"isError":true,"content":[{"type":"text","text":"No data"}]}}\n\n')
+        return _reply({
+            "get_quote": {"symbol": f"{arguments.get('symbol')}.NS", "name": f"{arguments.get('symbol')} Limited",
+                          "date": "2027-01-01", "close": 100.0},
+            "get_recommendation": {"text": "HOLD: flat.", "note": "Not investment advice."},
+        }[params["name"]])
+
+    _server(monkeypatch, handler)
+    sources = await market_data.lookup("TCS vs LTIM vs Techm")
+    text = " ".join(source["content"] for source in sources)
+
+    assert queries == ["Techm"]                      # tickers are not searched, the name is
+    assert len(sources) == 2 and "TECHM" in text and "TCS" in text
+    assert "No market data for LTIM (NSE)" in text
+    assert "HOLD" not in text and "BUY" not in text  # a label per stock would read as advice
+    assert market_data.is_enough("TCS vs LTIM vs Techm")
+
+
+def test_a_follow_up_looks_back_to_the_last_question_that_names_a_stock():
+    asked = ["What is BEL share price?", "TCS vs INFY price", "What are the recommendation for 3 of them?",
+             "What are the recommendation for 3 of them?"]
+    assert market_data.earlier_stock_question(asked) == "TCS vs INFY price"
+    assert market_data.earlier_stock_question(["hello", "thanks"]) is None
+
+
+async def test_a_recommendation_follow_up_keeps_the_signal_of_each_stock(monkeypatch):
+    def handler(request):
+        params = json.loads(request.content)["params"]
+        symbol = params["arguments"].get("symbol")
+        return _reply({
+            "get_quote": {"symbol": f"{symbol}.NS", "name": f"{symbol} Limited", "date": "2027-01-01", "close": 100.0},
+            "get_recommendation": {"text": "HOLD: flat.", "note": "Not investment advice."},
+        }[params["name"]])
+
+    _server(monkeypatch, handler)
+    sources = await market_data.lookup("What are the recommendation for 3 of them?", "TCS vs INFY vs BEL price")
+    text = " ".join(source["content"] for source in sources)
+
+    assert len(sources) == 3 and text.count("HOLD: flat.") == 3   # asked for, so each keeps its signal
+    [plain, *_] = await market_data.lookup("TCS vs INFY price")
+    assert "HOLD" not in plain["content"]
+
+
+async def test_a_loose_name_match_is_not_taken_for_the_company(monkeypatch):
+    def handler(request):
+        params = json.loads(request.content)["params"]
+        if params["name"] == "search_stocks":
+            return _reply([{"symbol": "MARUTI", "name": "Maruti Suzuki India Limited"}])
+        return _reply({"get_quote": {"symbol": "INFY.NS", "name": "Infosys Limited", "date": "2027-01-01", "close": 1074.0},
+                       "get_recommendation": {"text": "HOLD: flat.", "note": "Not investment advice."}}[params["name"]])
+
+    _server(monkeypatch, handler)
+    [source] = await market_data.lookup("What is INFY vs Zomba stock price?")
+
+    assert "1074.0" in source["content"] and "MARUTI" not in source["content"]
+    assert "No market data for Zomba (NSE)" in source["content"]
+
+
+def test_a_date_is_not_charted_as_a_price():
+    answer = "- INFY: 2027-01-01 closing price: ₹1074\n- BEL: 2027-01-01 closing price: ₹404.75"
+
+    assert [p["base"] for p in answer_chart.chart_data(answer)["points"]] == [1074, 404.75]
+    assert all(p["low"] is None for p in answer_chart.chart_data(answer)["points"])
 
 
 async def test_a_failing_server_gives_nothing(monkeypatch):

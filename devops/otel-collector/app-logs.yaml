@@ -3,6 +3,8 @@
 #   `laptop_backend`. Needs LOG_FILE=/var/log/laptop-backend/app.log; LOG_LEVEL decides what is there.
 # - laptop-frontend: receives its console output from Docker's fluentd logging driver into stream
 #   `laptop_frontend`.
+# - market-data: its output arrives the same way, tagged `market-data` (compose `logging.options.tag`),
+#   into stream `market_data`.
 extensions:
   # Remembers how far the file has been read, so restarts don't re-send old entries.
   file_storage:
@@ -36,6 +38,17 @@ receivers:
     endpoint: 0.0.0.0:24224
 
 processors:
+  # Both containers send to the one fluentd port; the tag tells them apart.
+  filter/frontend:
+    error_mode: ignore
+    logs:
+      log_record:
+        - attributes["fluent.tag"] == "market-data"
+  filter/market_data:
+    error_mode: ignore
+    logs:
+      log_record:
+        - attributes["fluent.tag"] != "market-data"
   # Docker sends the line in `log`/body; only the stream it came from is worth keeping.
   transform/frontend:
     error_mode: ignore
@@ -53,6 +66,11 @@ processors:
       - key: service.name
         value: laptop-frontend
         action: upsert
+  resource/market_data:
+    attributes:
+      - key: service.name
+        value: market-data
+        action: upsert
   batch: {}
 
 exporters:
@@ -66,6 +84,11 @@ exporters:
     headers:
       Authorization: Basic ${env:OPENOBSERVE_BASIC_AUTH}
       stream-name: laptop_frontend
+  otlphttp/market_data:
+    logs_endpoint: http://openobserve:5080/api/default/v1/logs
+    headers:
+      Authorization: Basic ${env:OPENOBSERVE_BASIC_AUTH}
+      stream-name: market_data
 
 service:
   extensions: [file_storage]
@@ -76,5 +99,9 @@ service:
       exporters: [otlphttp/backend]
     logs/frontend:
       receivers: [fluentforward/frontend]
-      processors: [transform/frontend, resource/frontend, batch]
+      processors: [filter/frontend, transform/frontend, resource/frontend, batch]
       exporters: [otlphttp/frontend]
+    logs/market_data:
+      receivers: [fluentforward/frontend]
+      processors: [filter/market_data, transform/frontend, resource/market_data, batch]
+      exporters: [otlphttp/market_data]

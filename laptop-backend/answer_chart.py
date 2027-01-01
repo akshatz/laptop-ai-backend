@@ -10,6 +10,8 @@ import re
 
 _ITEM = re.compile(r"^\s*(?:[*•+-]\s+|\d{1,2}[.)]\s+|\|)")
 _CITATION = re.compile(r"\s*\[\d+\]")
+# "2027-01-01" is not a range from 1 to 2027.
+_ISO_DATE = re.compile(r"\b20\d\d-\d\d-\d\d\b")
 # The label ends at the first ":" or "|" that isn't part of a time or a URL.
 _LINE = re.compile(r"^[\s*•+|>#-]*(?:\d{1,2}[.)]\s+)?(?P<label>[^:|]{1,50}?)\**\s*(?::(?!\d|//)|\|)\**(?P<rest>.*)$")
 _PREFIX = r"(?:₹|Rs\.?|INR|US\$|\$|€|£)"
@@ -142,7 +144,7 @@ def chart_data(content: str) -> dict | None:
         found = _LINE.match(_CITATION.sub("", line))
         if not found:
             continue
-        label, rest = found.group("label").strip(" *"), found.group("rest")
+        label, rest = found.group("label").strip(" *"), _ISO_DATE.sub("", found.group("rest"))
         listed = _ITEM.match(line) or re.match(r"(?:FY\s?)?20\d\d\b", label)
         if not label or not (listed or plain and _PLAIN.match(_CITATION.sub("", line))):
             continue
