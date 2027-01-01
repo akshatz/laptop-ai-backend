@@ -187,6 +187,60 @@ async def test_comparing_two_stocks_says_which_has_no_data(monkeypatch):
     assert market_data.is_enough("What is INFY vs LTI ?")
 
 
+def test_the_items_of_a_vs_question():
+    items = market_data.compared_items
+    assert items("TCS vs LTIM vs Techm") == ["TCS", "LTIM", "Techm"]
+    assert items("What is INFY vs LTI ?") == ["INFY", "LTI"]
+    assert items("How does Tata Motors vs Reliance stock price look today?") == ["Tata Motors", "Reliance"]
+    assert items("Nifty versus Sensex") == ["Nifty", "Sensex"]
+    # Not stock questions, or nothing to say what is a name.
+    assert items("Python vs Java") == [] and items("TCS VS INFY") == [] and items("TCS stock price") == []
+
+
+async def test_a_compared_company_is_found_by_name(monkeypatch):
+    queries = []
+
+    def handler(request):
+        params = json.loads(request.content)["params"]
+        arguments = params["arguments"]
+        if params["name"] == "search_stocks":
+            queries.append(arguments["query"])
+            return _reply([{"symbol": "TECHM", "name": "Tech Mahindra Limited"}] if arguments["query"] == "Techm" else [])
+        if arguments["symbol"] == "LTIM":
+            return httpx.Response(200, text='event: message\ndata: {"jsonrpc":"2.0","id":1,"result":'
+                                            '{"isError":true,"content":[{"type":"text","text":"No data"}]}}\n\n')
+        return _reply({
+            "get_quote": {"symbol": f"{arguments.get('symbol')}.NS", "name": f"{arguments.get('symbol')} Limited",
+                          "date": "2027-01-01", "close": 100.0},
+            "get_recommendation": {"text": "HOLD: flat.", "note": "Not investment advice."},
+        }[params["name"]])
+
+    _server(monkeypatch, handler)
+    sources = await market_data.lookup("TCS vs LTIM vs Techm")
+    text = " ".join(source["content"] for source in sources)
+
+    assert queries == ["Techm"]                      # tickers are not searched, the name is
+    assert len(sources) == 2 and "TECHM" in text and "TCS" in text
+    assert "No market data for LTIM (NSE)" in text
+    assert "HOLD" not in text and "BUY" not in text  # a label per stock would read as advice
+    assert market_data.is_enough("TCS vs LTIM vs Techm")
+
+
+async def test_a_loose_name_match_is_not_taken_for_the_company(monkeypatch):
+    def handler(request):
+        params = json.loads(request.content)["params"]
+        if params["name"] == "search_stocks":
+            return _reply([{"symbol": "MARUTI", "name": "Maruti Suzuki India Limited"}])
+        return _reply({"get_quote": {"symbol": "INFY.NS", "name": "Infosys Limited", "date": "2027-01-01", "close": 1074.0},
+                       "get_recommendation": {"text": "HOLD: flat.", "note": "Not investment advice."}}[params["name"]])
+
+    _server(monkeypatch, handler)
+    [source] = await market_data.lookup("What is INFY vs Zomba stock price?")
+
+    assert "1074.0" in source["content"] and "MARUTI" not in source["content"]
+    assert "No market data for Zomba (NSE)" in source["content"]
+
+
 def test_a_date_is_not_charted_as_a_price():
     answer = "- INFY: 2027-01-01 closing price: ₹1074\n- BEL: 2027-01-01 closing price: ₹404.75"
 

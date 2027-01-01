@@ -131,6 +131,65 @@ def symbols(question: str) -> list[str]:
     return list(dict.fromkeys(found))[:MAX_SYMBOLS]
 
 
+_VS = re.compile(r"\bvs\b\.?|\bversus\b", re.IGNORECASE)
+_AROUND_ITEM = _QUESTION_WORDS | {"compare", "and", "or", "stock", "stocks", "share", "shares", "price", "prices",
+                                  "performance", "chart", "graph", "closing", "now"}
+
+
+def _as_symbol(item: str) -> str | None:
+    """An index or a capital ticker written as it is ("Nifty", "TCS"), else None."""
+    if index := _INDEX_SYMBOLS.get(re.sub(r"\s", "", item).lower()):
+        return index
+    return item if re.fullmatch(r"[A-Z]{2,10}", item) and item not in _NOT_TICKERS else None
+
+
+def compared_items(question: str) -> list[str]:
+    """The items of "A vs B vs C" in order, each a ticker, an index or a company name ("Techm").
+    [] unless it reads as a stock question: all in capitals says nothing about names, and
+    "Python vs Java" has neither a ticker nor a price word."""
+    parts = _VS.split(question)
+    if len(parts) < 2 or question == question.upper():
+        return []
+    items = []
+    for number, part in enumerate(parts):
+        words = re.findall(r"[\w&.'’-]+", part)
+        # Around "vs" sits the item; the rest of the part is the question ("What is", "price today").
+        words = words[-4:] if number == 0 else words[:4]
+        while words and words[0].lower() in _AROUND_ITEM:
+            words.pop(0)
+        if number:  # what follows the item starts at the first such word: "Reliance stock price look today"
+            words = next(([w for w in words[:at]] for at, w in enumerate(words) if at and w.lower() in _AROUND_ITEM), words)
+        while words and words[-1].lower().rstrip(".") in _AROUND_ITEM:
+            words.pop()
+        if words:
+            items.append(" ".join(words).rstrip("."))
+    items = list(dict.fromkeys(items))[:MAX_SYMBOLS]
+    if len(items) < 2 or not (_INTENT.search(question) or any(_as_symbol(item) for item in items)):
+        return []
+    return items
+
+
+async def _resolve(mcp, item: str, exchange: str) -> str | None:
+    """The symbol of one compared item: an index or ticker as written, else the listing whose name
+    starts like it ("Techm" is Tech Mahindra). None when nothing close is listed, so that a loose
+    search match is never taken for the company asked about."""
+    if symbol := _as_symbol(item):
+        return symbol
+    try:
+        matches = await _call(mcp, "search_stocks", query=item, exchange=exchange)
+    except Exception as exc:
+        log.warning("Market data search for %r failed: %s", item, exc)
+        return None
+    key = re.sub(r"[^a-z0-9]", "", item.lower())
+    for match in [matches] if isinstance(matches, dict) else matches or []:
+        name = f"{match.get('name', '')} {match.get('symbol', '')}".lower()
+        if key and (re.sub(r"[^a-z0-9]", "", name).startswith(key)
+                    or all(any(w.startswith(part) for w in re.findall(r"[a-z0-9]+", name))
+                           for part in re.findall(r"[a-z0-9]+", item.lower()))):
+            return match["symbol"]
+    return None
+
+
 def company_name(question: str) -> str | None:
     for pattern in _NAMED + _PHRASED:
         for match in pattern.finditer(question):
@@ -392,7 +451,7 @@ _COMPARE = re.compile(r"\bvs\b\.?|\bversus\b|\bcompare\b", re.IGNORECASE)
 
 
 def compares_stocks(question: str) -> bool:
-    return bool(_COMPARE.search(question)) and len(symbols(question)) >= 2
+    return bool(_COMPARE.search(question)) and (len(symbols(question)) >= 2 or len(compared_items(question)) >= 2)
 
 
 async def lookup(question: str, previous: str | None = None) -> list[dict]:
@@ -415,21 +474,28 @@ async def lookup(question: str, previous: str | None = None) -> list[dict]:
                           question):
         subject = previous
     names, company, exchange = symbols(subject), company_name(subject), _exchange(subject)
-    if not names and not company:
+    items = compared_items(subject)
+    if not names and not company and not items:
         return []
     try:
         async with session() as mcp:
-            if not names:
+            unknown: list[str] = []
+            if items:
+                resolved = await asyncio.gather(*(_resolve(mcp, item, exchange) for item in items))
+                unknown = [item for item, symbol in zip(items, resolved) if not symbol]
+                names = list(dict.fromkeys(symbol for symbol in resolved if symbol))
+            elif not names:
                 matches = await _call(mcp, "search_stocks", query=company, exchange=exchange)
                 # A one-item list arrives as the item itself from some MCP versions.
                 matches = [matches] if isinstance(matches, dict) else matches
                 names = [matches[0]["symbol"]] if matches else []
             outlook = web_search.is_outlook(question)
             found = await asyncio.gather(*(_source(mcp, s, exchange, outlook, asked_date(question), history_period(question),
-                                                   asks_day_range(question), web_search.asks_direction(question))
+                                                   asks_day_range(question),
+                                                   web_search.asks_direction(question) or len(items) > 1)
                                            for s in names))
             # Said outright: asked to compare, the model made figures up for the missing one.
-            missing = [s for s, source in zip(names, found) if not source]
+            missing = unknown + [s for s, source in zip(names, found) if not source]
             if missing and (priced := [source for source in found if source]):
                 priced[-1]["content"] += (f"\nNo market data for {', '.join(missing)} ({exchange}): the symbol "
                                           "may be wrong, renamed or no longer listed.")
