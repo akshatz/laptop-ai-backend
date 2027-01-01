@@ -365,3 +365,10 @@ button.link { background: none; border: none; padding: 0; color: var(--accent); 
 .collection-picker > div { position: absolute; bottom: 100%; left: 0; z-index: 5; min-width: 14rem; max-height: 16rem; overflow: auto; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 0.25rem 0.75rem 0.5rem; }
 .collection-picker label { display: flex; gap: 0.5rem; align-items: center; }
 .collection-picker input { width: auto; margin: 0; }
+/* ⓘ Getting started */
+.help { padding: 0; width: min(34rem, calc(100vw - 2rem)); max-height: 85vh; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); color: inherit; }
+.help::backdrop { background: #0006; }
+.help > div { padding: 1rem 1.25rem 1.25rem; line-height: 1.5; }
+.help h2 { margin: 0; font-size: 1.2rem; }
+.help h3 { margin: 1rem 0 0.3rem; font-size: 1rem; }
+.help ul { margin: 0; padding-left: 1.3rem; }
