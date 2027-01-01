@@ -323,3 +323,5 @@ class SignedInSession(BaseModel):
     active_now: bool
     user_agent: Optional[str] = None
     is_you: bool = False
+    # The session making this request ("This window").
+    is_current: bool = False

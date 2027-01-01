@@ -176,6 +176,7 @@ export interface SignedInSession {
   active_now: boolean;
   user_agent: string | null;
   is_you: boolean;
+  is_current: boolean;
 }
 
 export interface IngestResult {

@@ -360,11 +360,6 @@ button.link { background: none; border: none; padding: 0; color: var(--accent); 
 
 /* Collections */
 .new-collection { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
-.collection-picker { position: relative; }
-.collection-picker summary { cursor: pointer; list-style: none; padding: 0.25rem 0.5rem; }
-.collection-picker > div { position: absolute; bottom: 100%; left: 0; z-index: 5; min-width: 14rem; max-height: 16rem; overflow: auto; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 0.25rem 0.75rem 0.5rem; }
-.collection-picker label { display: flex; gap: 0.5rem; align-items: center; }
-.collection-picker input { width: auto; margin: 0; }
 /* ⓘ Getting started */
 .help { padding: 0; width: min(34rem, calc(100vw - 2rem)); max-height: 85vh; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); color: inherit; }
 .help::backdrop { background: #0006; }

@@ -74,7 +74,7 @@ export default function AdminSessionsView({ onError }: Props) {
                     <span className="muted session-email">{person.email}{person.role === 'admin' ? ' · admin' : ''}</span>
                     {list.map(s => (
                       <dl key={s.id} className="doc-card-meta">
-                        <dt>Device</dt><dd title={s.user_agent ?? undefined}>{device(s.user_agent)}</dd>
+                        <dt>Device</dt><dd title={s.user_agent ?? undefined}>{device(s.user_agent)}{s.is_current && <> <span className="chip ready">This window</span></>}</dd>
                         <dt>Signed in</dt><dd><time dateTime={s.signed_in_at}>{stamp(s.signed_in_at)}</time> <span className="muted">({ago(s.signed_in_at, loadedAt)})</span></dd>
                         <dt>Last seen</dt><dd><time dateTime={s.last_seen_at}>{stamp(s.last_seen_at)}</time> <span className="muted">({ago(s.last_seen_at, loadedAt)})</span></dd>
                         <dt>Expires</dt><dd><time dateTime={s.expires_at}>{stamp(s.expires_at)}</time></dd>
