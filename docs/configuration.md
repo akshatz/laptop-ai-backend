@@ -54,9 +54,4 @@ To upgrade a service, change its line to the new version and digest (`docker bui
 
 ## Backups
 
-`devops/backup.sh` saves laptop-backend's and Open WebUI's databases and Open WebUI's files to
-`~/laptop-ai-backups` (`BACKUP_DIR`). It isn't scheduled: run it before a risky change, and copy the
-files off the laptop. They hold everyone's chats, so keep them out of git. It doesn't include `.env`,
-OpenBao or authentik.
-
-To restore a database (this overwrites it): `docker exec -i laptop-postgres pg_restore -U <POSTGRES_USER> --clean --if-exists -d <database> < <file>.dump`.
+See [backups.md](backups.md): what is saved, the settings (`BACKUP_DIR`, `BACKUP_KEEP_DAYS`, `BACKUP_REMOTE`, `BACKUP_PASSPHRASE_FILE`), the daily timer, and how to restore.
