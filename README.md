@@ -132,6 +132,7 @@ cd openbao && ./bootstrap.sh               # one-time: unseal, write secrets, cr
 docker compose -f devops/docker-compose.yml up -d   # start everything else
 ```
 
+- From outside home: Tailscale is installed on the laptop (free personal plan). Set `OPEN_WEBUI_HOST` in `.env` to the laptop's Tailscale address (`tailscale ip -4`, a `100.x.y.z`), recreate `authentik-server authentik-worker open-webui-proxy laptop-backend` with `--no-deps`, and re-apply the `custom-frontend-sso`, `attu-sso` and `opencode-sso` blueprints (`docker exec laptop-authentik-worker ak apply_blueprint /blueprints/custom/<file>.yaml`). The app is then at `http://<tailscale-ip>:8012` for every device signed in to the same Tailscale account, including at home; the LAN address stops working, because sign-in uses one address. Not done yet for OpenBao's sign-in. The address is not written here (public repository).
 - Open WebUI is stopped and being retired: `https://<OPEN_WEBUI_HOST>:8444` now redirects to laptop-frontend (`http://<OPEN_WEBUI_HOST>:8012`).
 - authentik: https://`OPEN_WEBUI_HOST`:9443/if/admin/ (admin UI), `/if/user/` (a user's own password and authenticators)
 - Market data MCP server: http://localhost:8013/mcp, with the header `Authorization: Bearer <MARKET_DATA_API_KEY>`
