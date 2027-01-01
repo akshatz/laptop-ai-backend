@@ -12,7 +12,7 @@ import CollectionsView from './CollectionsView';
 import UsageView from './UsageView';
 import AdminSessionsView from './AdminSessionsView';
 import UploadSnackbar, { fromUploaded, type UploadItem } from './UploadSnackbar';
-import { api, documentUrl, HttpError, SIGN_IN_URL, type Chat, type ChatDocument, type Collection, type Feedback, type Message, type SearchResult, type User } from '../api';
+import { api, documentUrl, HttpError, SIGN_IN_URL, type Chat, type ChatDocument, type Feedback, type Message, type SearchResult, type User } from '../api';
 import Markdown from './Markdown';
 
 const isImage = (name: string) => /\.(png|jpe?g|gif|webp)$/i.test(name);
@@ -237,24 +237,6 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
       .then(all => setChatDocs(all.filter(d => d.chat_id === id && d.status !== 'replaced')))
       .catch(() => setChatDocs([]));
   }, [chat?.id, docsVersion, uploads]);
-  // Collections to pick from in the message box; reloaded on the way back to a chat.
-  const [collections, setCollections] = useState<Collection[]>([]);
-  useEffect(() => {
-    if (user && view === 'chat') api.collections().then(setCollections).catch(() => {});
-  }, [user?.id, view]);
-  const picked = chat?.collection_ids ?? [];
-  async function pickCollection(id: string, on: boolean) {
-    const target = await ensureChat();
-    if (!target) return;
-    const ids = on ? [...picked, id] : picked.filter(x => x !== id);
-    try {
-      const { collection_ids } = await api.setChatCollections(target.id, ids);
-      setChat(c => (c && c.id === target.id ? { ...c, collection_ids } : c));
-      setChats(cs => cs.map(c => (c.id === target.id ? { ...c, collection_ids } : c)));
-    } catch (err) {
-      fail('Could not change the collections: ', err);
-    }
-  }
   const endRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLElement>(null);
   const attachRef = useRef<HTMLInputElement>(null);
@@ -1002,20 +984,6 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
                     aria-label="Add documents" title={chat ? 'Add documents to this chat' : 'Add documents (starts a new chat)'}>＋</button>
                   <input ref={attachRef} type="file" multiple hidden
                     onChange={e => attach(e.target.files)} />
-                  {collections.length > 0 && (
-                    <details className="collection-picker">
-                      <summary title="Also answer from these collections">📚{picked.length > 0 && ` ${picked.length}`}</summary>
-                      <div>
-                        {collections.map(c => (
-                          <label key={c.id}>
-                            <input type="checkbox" checked={picked.includes(c.id)} disabled={busy}
-                              onChange={e => pickCollection(c.id, e.target.checked)} />
-                            {c.name} <small className="muted">({c.documents.length})</small>
-                          </label>
-                        ))}
-                      </div>
-                    </details>
-                  )}
                   <span className="composer-spacer" />
                   <select className="composer-model" value={model} onChange={e => setModel(e.target.value)} disabled={busy || !user}
                     aria-label="Model" title={chat ? 'Model for the next question in this chat' : 'Model for this chat'}>

@@ -1,6 +1,6 @@
 # Laptop AI Backend
 
-A local AI stack on a personal laptop: Open WebUI as the chat frontend on local Ollama models, with web search through SearXNG and RAG on Milvus; sign-in through authentik with Google Authenticator; a custom FastAPI backend on PostgreSQL; OpenBao and Passbolt for secrets; and OpenObserve for logs and audit trails.
+A local AI stack on a personal laptop: a React chat app (`laptop-frontend`) and FastAPI backend on PostgreSQL, using local Ollama models, with web search through SearXNG and RAG on Milvus; sign-in through authentik with Google Authenticator; OpenBao and Passbolt for secrets; and OpenObserve for logs and audit trails.
 
 ## Architecture
 
@@ -17,7 +17,7 @@ flowchart TB
     end
 
     subgraph app["Applications"]
-        webui["open-webui :8082<br/>+ Functions"]
+        webui["open-webui :8082<br/>+ Functions<br/>(being retired)"]
         frontend["laptop-frontend :8012<br/>React chat UI"]
         backend["laptop-backend :8011<br/>FastAPI · auth, chats"]
         opencode["opencode<br/>(one container per person)"]
@@ -50,7 +50,7 @@ flowchart TB
     end
 
     browser -- HTTPS --> proxy
-    proxy --> webui & authentik
+    proxy --> authentik
     proxy -- "after sign-in" --> opencode & attu
     proxy -. "forward_auth" .-> authentik
 
@@ -83,7 +83,7 @@ All services share the `ai-network` Docker bridge network, orchestrated via [dev
 |---|---|---|
 | `postgres-db` | PostgreSQL 16 (laptop-backend's database plus the `open_webui` and `authentik` databases) | 5433 → 5432 |
 | `ollama` | Local LLM inference engine (chat models and the `embeddinggemma` embedding model) | (internal) |
-| `open-webui` | Chat UI: Ollama models (plus optional paid cloud models, admin-only, see [docs/cloud-models.md](docs/cloud-models.md)), web search, RAG on Milvus, sign-in through authentik, extended by the Functions in [devops/open-webui/functions/](devops/open-webui/functions/) | 8082 → 8080 |
+| `open-webui` | The earlier chat UI, being retired (still in the compose file, so `up -d` starts it): Ollama models (plus optional paid cloud models, admin-only, see [docs/cloud-models.md](docs/cloud-models.md)), web search, RAG on Milvus, sign-in through authentik, extended by the Functions in [devops/open-webui/functions/](devops/open-webui/functions/) | 8082 → 8080 |
 | `open-webui-proxy` | Caddy HTTPS front for devices on the LAN (cert from Caddy's local CA): 8444 redirects to laptop-frontend (Open WebUI is being retired), authentik on 9443, opencode on 4443 and Attu on 3443 (both behind authentik sign-in) | 8444 → 443, 9443, 4443, 3443 |
 | `authentik-server` + `authentik-worker` | SSO with TOTP (Google Authenticator) for Open WebUI, OpenBao and laptop-frontend: one sign-in lasts 7 days and covers every app ([One sign-in for all apps](docs/sso.md#one-sign-in-for-all-apps)); sign-up, invitations, password reset (see [Open WebUI SSO + MFA](docs/sso.md#open-webui-sso--mfa-authentik)) | (through `open-webui-proxy`, 9443) |
 | `opencode` | Coding agent with a web UI (the admin's; everyone else gets their own `opencode-u<pk>` container from `provision.py`); stopped when idle (see [opencode](docs/opencode.md#opencode)) | 127.0.0.1:4096; LAN through `open-webui-proxy`, 4443 |
@@ -94,7 +94,7 @@ All services share the `ai-network` Docker bridge network, orchestrated via [dev
 | `openbao` | Secrets storage (Postgres creds, AppRole broker) | 8200 |
 | `passbolt-db` | MariaDB for Passbolt (dedicated, separate from postgres-db), opt-in with it | (internal) |
 | `passbolt` | Password manager, opt-in (`--profile passbolt`) | 8443 → 443 |
-| `laptop-backend` | FastAPI app: auth, chats, RAG document ingestion, document collections shared across chats, reuse of recent answers; drops lines in web text that address the model and masks personal data in its logs and traces | 8011 → 8000 |
+| `laptop-backend` | FastAPI app: auth, chats, RAG document ingestion, document collections, reuse of recent answers; drops lines in web text that address the model and masks personal data in its logs and traces | 8011 → 8000 |
 | `laptop-frontend` | React (Vite + TypeScript) chat UI for laptop-backend, a separate app in [laptop-frontend/](laptop-frontend/): sign-in through authentik (same account as Open WebUI), chats, documents, collections; Vite's development server forwards `/api/*` to laptop-backend (see [docs/laptop-frontend.md](docs/laptop-frontend.md)) | 8012 |
 | `market-data` | Stock and index prices, history, news and a rule-based signal as an MCP server, built from the separate `market-data-mcp` repository; needs `MARKET_DATA_API_KEY`; `laptop-backend` asks it about share and index prices through the MCP SDK's client | 127.0.0.1:8013 → 8000 |
 | `openobserve` | O2 observability platform: logs, audit trails and one trace per laptop-backend answer ([Tracing](docs/laptop-backend.md#tracing); see [Logs in OpenObserve](docs/observability.md#logs-in-openobserve)) | 5080 |

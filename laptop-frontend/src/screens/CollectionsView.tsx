@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { api, type ChatDocument, type Collection } from '../api';
 
-// Named sets of documents, picked per chat with 📚 in the message box.
+// Named sets of documents.
 export default function CollectionsView({ onError }: { onError: (prefix: string, err: unknown) => void }) {
   const [collections, setCollections] = useState<Collection[] | null>(null);
   const [documents, setDocuments] = useState<ChatDocument[]>([]);
@@ -42,7 +42,7 @@ export default function CollectionsView({ onError }: { onError: (prefix: string,
   return (
     <section className="messages">
       <div className="thread">
-        <p className="muted">Group documents, then pick a collection in any chat with 📚 in the message box. Everyone can use it.</p>
+        <p className="muted">Group documents into named sets. Everyone can see them.</p>
         <form onSubmit={create} className="new-collection">
           <input value={name} onChange={e => setName(e.target.value)} maxLength={100}
             placeholder="New collection name" aria-label="New collection name" />
