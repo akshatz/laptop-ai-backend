@@ -149,6 +149,7 @@ Note: OpenBao starts **sealed** after every container restart or host reboot —
 ## Documentation
 
 - [docs/configuration.md](docs/configuration.md) — every `.env` variable, image versions and upgrades
+- [docs/family-guide.md](docs/family-guide.md) — how to use the family chat, written for family members
 - [docs/sso.md](docs/sso.md) — authentik sign-in with TOTP: first-time setup, sign-up, invitations, password rules and reset
 - [docs/open-webui-functions.md](docs/open-webui-functions.md) — signup verification, password reset and expiry, deleting users, deleted chats, the Functions' tables
 - [docs/web-search-and-rag.md](docs/web-search-and-rag.md) — embeddings, web search, answer feedback, KPI dashboard
