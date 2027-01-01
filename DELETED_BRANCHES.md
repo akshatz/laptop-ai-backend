@@ -188,6 +188,7 @@ For a branch with two PRs, the last commit belongs to the later one.
 | `fix/closing-price-uses-market-data` | `c0463089078ea1280ccd40fad2735f2707b4b5f3` | #173, #174 | 2027-01-01 | 2027-01-01 | Analyse "will it rise or fall" price questions |
 | `feat/price-chart` | `3a15c1992012b48379ae041caaaa28e3cc682c94` | #175 | 2027-01-01 | 2027-01-01 | Price charts and stock comparisons |
 | `feat/market-data-provider-env` | `1ac6e4de20e80ee291123dc6203bddf67c6abcc5` | #176 | 2027-01-01 | 2027-01-01 | market-data: pass the price source from .env; update the roadmap |
+| `fix/remove-collection-picker` | `db8d833c502703aa24c671c8168c214677837b65` | #177 | 2027-01-01 | 2027-01-01 | Remove the collection picker, and tag "This window" in Signed-in users |
 <!-- deleted-branches:end -->
 
 ## Updating this list
