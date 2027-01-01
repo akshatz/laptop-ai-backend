@@ -7,6 +7,7 @@ import ChatScreen from './screens/ChatScreen';
 const SIGNIN_ERRORS: Record<string, string> = {
   failed: 'Sign-in did not complete. Please try again.',
   deactivated: 'This account has been deactivated.',
+  pending: 'Your account is waiting for an admin to approve it (or it has been deactivated). Please check back later.',
   unavailable: 'Sign-in is not set up on the server yet.',
 };
 

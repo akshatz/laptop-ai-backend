@@ -325,3 +325,10 @@ class SignedInSession(BaseModel):
     is_you: bool = False
     # The session making this request ("This window").
     is_current: bool = False
+
+
+class PendingUser(BaseModel):
+    id: uuid.UUID
+    name: str
+    email: str
+    created_at: datetime

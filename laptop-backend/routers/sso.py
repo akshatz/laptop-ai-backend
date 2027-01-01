@@ -46,6 +46,9 @@ CALLBACK_PATH = "/api/auth/callback"
 # reaches this app too on the same host (cookies ignore the port). When it belongs to a signed-in
 # Open WebUI user other than this app's, /auth/me switches this app to that person (matched by
 # email, like the authentik callback). Open WebUI checks the token; nothing here trusts it alone.
+# Off by default. On: a person signing in for the first time gets an inactive account that an admin
+# approves (GET /admin/users/pending, POST /admin/users/{id}/approve). Existing users are unaffected.
+SIGNUP_APPROVAL = os.environ.get("SIGNUP_APPROVAL", "false").lower() in ("true", "1", "yes")
 FOLLOW_OPEN_WEBUI_SESSION = os.environ.get("FOLLOW_OPEN_WEBUI_SESSION", "true").lower() not in ("false", "0", "no")
 OPEN_WEBUI_INTERNAL_URL = os.environ.get("OPEN_WEBUI_INTERNAL_URL", "http://open-webui:8080").rstrip("/")
 OPEN_WEBUI_COOKIE = "token"
@@ -105,7 +108,7 @@ async def _user_for_email(db: AsyncSession, email: str, name: str) -> UserModel:
     user = (await db.execute(select(UserModel).where(func.lower(UserModel.email) == email))).scalar_one_or_none()
     if user is None:
         # No usable password: this account signs in only through authentik / Open WebUI's session.
-        user = UserModel(email=email, name=name, is_verified=True,
+        user = UserModel(email=email, name=name, is_verified=True, is_active=not SIGNUP_APPROVAL,
                          password_hash=pwd_context.hash(secrets.token_urlsafe(32)))
         db.add(user)
         await db.commit()
@@ -194,7 +197,7 @@ async def callback(request: Request, code: str = "", state: str = "", error: str
 
     user = await _user_for_email(db, email, name)
     if not user.is_active:
-        return RedirectResponse(f"{origin}/?signin=deactivated", status_code=302)
+        return RedirectResponse(f"{origin}/?signin={'pending' if SIGNUP_APPROVAL else 'deactivated'}", status_code=302)
 
     response = RedirectResponse(f"{origin}/", status_code=302)
     # Signing in again from the same browser replaces its session; it isn't left listed as a second one.
