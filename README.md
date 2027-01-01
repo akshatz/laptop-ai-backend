@@ -160,6 +160,7 @@ Note: OpenBao starts **sealed** after every container restart or host reboot —
 - [docs/opencode.md](docs/opencode.md) — the opencode coding agent
 - [docs/cloud-models.md](docs/cloud-models.md) — optional paid models (OpenRouter, OpenAI) in Open WebUI and opencode, and checking what they cost
 - [docs/tests.md](docs/tests.md) — the test suite, how to run it, known gaps
+- [docs/licenses.md](docs/licenses.md) — the license of every image, model and package, and what needs attention before it is a product
 - [openbao/README.md](openbao/README.md) — OpenBao setup, unsealing, logins and backups
 - [PASSBOLT.md](PASSBOLT.md) — Passbolt admin registration and use
 - [evals/README.md](evals/README.md) — answer-quality evals
