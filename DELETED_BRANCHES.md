@@ -184,6 +184,7 @@ For a branch with two PRs, the last commit belongs to the later one.
 | `fix/kpi-duplicate-model` | `6f9c61293d65b5526e6048575b387f34bae8f0ab` | #168 | 2027-01-01 | 2027-01-01 | KPI: count a model with and without its :latest tag as one |
 | `fix/one-card-per-person` | `db1dc629e314e8e4d9c346ae950682384d7b6088` | #170 | 2027-01-01 | 2027-01-01 | Signed-in users: one card per person, and a new sign-in replaces the browser's session |
 | `feat/market-data-logs` | `4ef6f5caacf17cf7c4b500369dc25c17f6be73bc` | #172 | 2027-01-01 | 2027-01-01 | Send market-data's logs to OpenObserve |
+| `fix/closing-price-uses-market-data` | `537f6ec09631cc67e457b59d3389d1393dfc31f2` | #173 | 2027-01-01 | 2027-01-01 | Answer closing price and day high/low from market-data |
 <!-- deleted-branches:end -->
 
 ## Updating this list
