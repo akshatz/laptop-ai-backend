@@ -201,6 +201,7 @@ For a branch with two PRs, the last commit belongs to the later one.
 | `fix/dated-events-vague-questions` | `392f554084724768374a731d70bc522b0f52e5e9` | #193 | 2027-01-02 | 2027-01-02 | Prompts: give the year of sourced events and name vague news questions |
 | `fix/backend-port-localhost` | `c8b422b70e643d351a50812cd000bbbada73e7e1` | #194 | 2027-01-02 | 2027-01-02 | Publish laptop-backend's port 8011 on localhost only |
 | `feat/source-dates-in-sources-list` | `b2e30391058f6b541fad19cb015579594c3bdae9` | #195 | 2027-01-02 | 2027-01-02 | Show each web source's publish date in the Sources list |
+| `feat/rerank-web-results` | `69290af6dcd31b8402805f15f7db1dd747b9ccf5` | #196 | 2027-01-02 | 2027-01-02 | Web results: cross-encoder reranker, citation numbers moved to the source that says it, login-wall sites dropped |
 <!-- deleted-branches:end -->
 
 ## Updating this list
