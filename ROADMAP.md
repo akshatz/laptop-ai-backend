@@ -40,6 +40,8 @@ Also built 2026-12-27, outside this table (#126): web sources stored with each a
 | 9 | **Banners, per-user permissions, groups** | 3–4 h | 12–13 Dec | |
 | 10 | **Move existing Open WebUI data across** (chats, feedback) | 2–4 h | 12–13 Dec | copied 2026-12-28 (`openwebui_import.py`: 20 chats, 4 ratings; run again at the switch; browser check pending) |
 
+What Open WebUI did that the new stack doesn't yet: [docs/internals/open-webui-gaps.md](docs/internals/open-webui-gaps.md).
+
 Steps 1–4 are the core switch (family can move over after 22 Nov); 9–10 may slip past 15 Dec without blocking it. Not ported on purpose: Direct Connections and the Functions/filters system (they extend Open WebUI). Open WebUI keeps running alongside until the switch is done; removing it needs the rewiring listed in the project notes (Caddy :8444, the authentik `open-webui` app, `openwebui-audit-shipper`, `open-webui-fn-migrate`).
 
 ### Added 2027-01-01, outside the table
