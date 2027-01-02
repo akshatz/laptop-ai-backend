@@ -41,6 +41,7 @@ cp .env.example .env
 | `OPENWEBUI_API_KEY` | `opencode` | Open WebUI API key (Settings → Account → API Keys) for opencode's `openwebui` provider |
 | `OPENROUTER_API_KEY` | `opencode` | Optional OpenRouter key (paid credit) for opencode's `openrouter` provider, admin's `laptop-opencode` only; see [cloud-models.md](cloud-models.md) |
 | `RERANKER_URL` / `RERANKER_MODEL` / `RERANKER_TIMEOUT` / `WEB_SEARCH_RERANK` | `laptop-backend`, `reranker` | Web results are ordered by the `reranker` service (`RERANKER_MODEL`, default `BAAI/bge-reranker-large`; `RERANKER_URL` default `http://reranker:80`, set it empty to skip the service; `RERANKER_TIMEOUT` seconds, default 30). When it is down, results are ordered by embedding similarity; `WEB_SEARCH_RERANK=false` keeps SearXNG's order |
+| `WEB_SEARCH_BLOCKED_DOMAINS` | `laptop-backend` | Comma-separated sites whose results are dropped because a fetcher only gets a login page (default `instagram.com,facebook.com,fb.com,x.com,twitter.com,tiktok.com,linkedin.com,pinterest.com`; subdomains too) |
 | `RAG_RERANKING_MODEL` | `open-webui` | Reranker for web and document search (default `cross-encoder/ms-marco-MiniLM-L6-v2`); a saved setting in Open WebUI overrides it |
 
 `laptop-backend` does not read `POSTGRES_PASSWORD` or a `DATABASE_URL` directly — it fetches its Postgres credentials from OpenBao (see below) at startup.

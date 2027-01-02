@@ -15,6 +15,7 @@ import re
 from itertools import zip_longest
 from datetime import date
 from html.parser import HTMLParser
+from urllib.parse import urlparse
 
 import httpx
 import tracing
@@ -38,6 +39,12 @@ PAGE_TIMEOUT = 8
 # embedding model as the documents) before the top ones are read. false = SearXNG's order.
 RERANK = os.environ.get("WEB_SEARCH_RERANK", "true").lower() not in ("false", "0", "off", "no")
 RERANK_CHARS = 500
+# Sites whose pages are a login wall for a fetcher (the text comes back empty, so an answer would cite
+# a source that says nothing); a result from one of them, or a subdomain, is dropped.
+BLOCKED_DOMAINS = tuple(d.strip().lower() for d in os.environ.get(
+    "WEB_SEARCH_BLOCKED_DOMAINS",
+    "instagram.com,facebook.com,fb.com,x.com,twitter.com,tiktok.com,linkedin.com,pinterest.com").split(",")
+    if d.strip())
 # A cross-encoder (bge-reranker-large, the `reranker` service) reads the question and each result
 # together, which the embedding order below can't; empty = skip it.
 RERANKER_URL = os.environ.get("RERANKER_URL", "http://reranker:80").rstrip("/")
@@ -338,6 +345,11 @@ async def _find_companies(companies: list[tuple[str, str]], outlook: bool) -> li
     return list({r.get("url"): r for r in turns}.values())
 
 
+def _blocked(url: str) -> bool:
+    host = (urlparse(url).hostname or "").lower()
+    return any(host == d or host.endswith("." + d) for d in BLOCKED_DOMAINS)
+
+
 def _cosine(a: list[float], b: list[float]) -> float:
     dot = sum(x * y for x, y in zip(a, b))
     norm = (sum(x * x for x in a) * sum(y * y for y in b)) ** 0.5
@@ -409,7 +421,7 @@ async def search(question: str, previous: str | None = None,
         single = True
     results = []
     for r in raw:
-        if r.get("url") and (r.get("content") or r.get("title")):
+        if r.get("url") and not _blocked(r["url"]) and (r.get("content") or r.get("title")):
             results.append({"title": r.get("title", ""), "url": r["url"], "content": r.get("content", ""),
                             "published": _day(r.get("publishedDate"))})
         # Spares, for the ones whose page turns out unreadable (with_pages).

@@ -85,3 +85,10 @@ async def test_embeddings_are_used_when_the_reranker_service_is_down(monkeypatch
     ranked = await web_search.rerank("Spirit takeover cost?", _results())
 
     assert [r["url"] for r in ranked] == ["b", "a", "c"]
+
+
+def test_login_wall_sites_and_their_subdomains_are_blocked_but_lookalikes_are_not():
+    assert web_search._blocked("https://www.instagram.com/p/abc/")
+    assert web_search._blocked("https://mobile.twitter.com/x")
+    assert not web_search._blocked("https://notinstagram.com/x")
+    assert not web_search._blocked("https://satgurutravel.com/saudi-arabia-flight-cancellations/")
