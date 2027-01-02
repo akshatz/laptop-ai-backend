@@ -285,6 +285,20 @@ async def test_web_search_when_the_question_needs_it(client, chat_id, chain, vec
     assert response.json()["web_sources"] == [{"title": "Sensex today", "url": "https://example.com/sensex"}]
 
 
+async def test_a_source_keeps_its_publish_date_and_an_undated_one_has_no_date_field(client, chat_id, chain, vector_store, web):
+    web.needed = True
+    web.results = [{"title": "Old", "url": "https://example.com/old", "content": "c", "published": "2024-04-19"},
+                   {"title": "Undated", "url": "https://example.com/new", "content": "c", "published": None}]
+
+    response = await client.post(f"/chats/{chat_id}/messages", json={"content": "Why is airspace closed?"})
+
+    assert response.json()["web_sources"] == [
+        {"title": "Old", "url": "https://example.com/old", "published": "2024-04-19"},
+        {"title": "Undated", "url": "https://example.com/new"}]
+    reloaded = (await client.get(f"/chats/{chat_id}/messages")).json()[-1]
+    assert reloaded["web_sources"][0]["published"] == "2024-04-19"
+
+
 async def test_no_web_search_when_not_needed(client, chat_id, chain, vector_store, web):
     response = await client.post(f"/chats/{chat_id}/messages", json={"content": "What is 2 + 2?"})
     assert web.decisions == ["What is 2 + 2?"] and web.queries == []

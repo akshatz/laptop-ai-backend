@@ -925,7 +925,8 @@ def _cancel_suggestions() -> None:
 def _web_fields(web_searched: bool, web_results: list[dict]) -> dict:
     """An answer's web search, as stored with it."""
     return {"web_searched": web_searched,
-            "web_sources": [{"title": r["title"], "url": r["url"]} for r in web_results]}
+            "web_sources": [{"title": r["title"], "url": r["url"], **({"published": r["published"]} if r.get("published") else {})}
+                            for r in web_results]}
 
 def _out(message: MessageModel, question: str) -> MessageResponse:
     """A stored answer with its chart, which is titled and typed after the question."""
