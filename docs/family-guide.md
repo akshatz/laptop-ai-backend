@@ -2,6 +2,19 @@
 
 ## Where to open it
 
+There are two ways in. Akshat tells you which one to use.
+
+### At home, on our wifi
+
+No app needed. Connect to the home wifi and open the address Akshat sent you in your browser. It looks like `http://192.168.…:8012`.
+
+- Type the whole address, including `http://` at the start and `:8012` at the end. Without them the page won't open.
+- It works only on the home wifi, and only while Akshat's laptop is switched on. On mobile data or other wifi it won't open; use Tailscale below.
+- The sign-in page may warn "connection is not private" the first time. Tap **Advanced → Proceed**. Only do this for our family chat, never for other websites.
+- If the address stops working one day, ask Akshat for the new one.
+
+### Away from home (Tailscale)
+
 You need a free app called **Tailscale** on your phone or computer. It makes a private, encrypted link to Akshat's laptop, so the chat works from home and from anywhere else, and nobody else on the internet can reach it.
 
 **Set it up once**
@@ -26,7 +39,7 @@ Only install Tailscale from the official sources above, and never on a work comp
 - New here? On the sign-in page, choose **Sign up** and enter your name, email and a password.
 - A password needs at least 8 characters, with a capital letter, a small letter, a number and a symbol.
 - Open the confirmation link we email you within 30 minutes.
-- If you then see an error page, just open the chat address above again (with Tailscale on).
+- If you then see an error page, just open the chat address above again.
 - You can protect your account with an authenticator app (Google Authenticator, for example). If the page asks for a 6-digit code, it comes from that app.
 
 If you leave the chat unused for 3 hours, you are signed out. Just sign in again.
