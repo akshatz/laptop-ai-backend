@@ -9,6 +9,7 @@ WEB_SEARCH=auto (default) decides per question (market and organisation question
 about_market, about_organisation), `always` skips the decision, `off` disables it."""
 
 import asyncio
+import logging
 import os
 import re
 from itertools import zip_longest
@@ -18,8 +19,11 @@ from html.parser import HTMLParser
 import httpx
 import tracing
 
+import chat_service
 import guardrails
 from chat_service import DEFAULT_CHAT_MODEL, OLLAMA_BASE_URL
+
+logger = logging.getLogger(__name__)
 
 WEB_SEARCH = os.environ.get("WEB_SEARCH", "auto").lower()
 SEARXNG_URL = os.environ.get("SEARXNG_URL", "http://searxng:8080/search")
@@ -30,6 +34,10 @@ MAX_RESULTS = int(os.environ.get("WEB_SEARCH_RESULTS", "5"))
 FETCH_PAGES = int(os.environ.get("WEB_SEARCH_FETCH_PAGES", str(MAX_RESULTS)))
 PAGE_CHARS = int(os.environ.get("WEB_SEARCH_PAGE_CHARS", "3000"))
 PAGE_TIMEOUT = 8
+# The candidates are ordered by how close their title and snippet are to the question (the same
+# embedding model as the documents) before the top ones are read. false = SearXNG's order.
+RERANK = os.environ.get("WEB_SEARCH_RERANK", "true").lower() not in ("false", "0", "off", "no")
+RERANK_CHARS = 500
 # A page giving less text than this (video pages, ones built by JavaScript) counts as unreadable and
 # the next result's page is used instead.
 MIN_PAGE_CHARS = 500
@@ -326,6 +334,31 @@ async def _find_companies(companies: list[tuple[str, str]], outlook: bool) -> li
     return list({r.get("url"): r for r in turns}.values())
 
 
+def _cosine(a: list[float], b: list[float]) -> float:
+    dot = sum(x * y for x, y in zip(a, b))
+    norm = (sum(x * x for x in a) * sum(y * y for y in b)) ** 0.5
+    return dot / norm if norm else 0.0
+
+
+async def rerank(question: str, results: list[dict]) -> list[dict]:
+    """`results` ordered by how close each one's title and snippet are to the question, best first;
+    equal scores keep their order (freshest first). Any failure (Ollama busy or down) keeps the order
+    it came in, so a search never fails because of this."""
+    if not RERANK or len(results) < 2:
+        return results
+    try:
+        # Read here, not at import, so chat_service's embeddings can be swapped in tests.
+        embeddings = chat_service._embeddings
+        query = await embeddings.aembed_query(question)
+        texts = [f"{r['title']}. {r['content'][:RERANK_CHARS]}" for r in results]
+        scores = [_cosine(query, v) for v in await embeddings.aembed_documents(texts)]
+    except Exception as exc:
+        logger.warning("web search rerank skipped: %s", type(exc).__name__)
+        return results
+    order = sorted(range(len(results)), key=lambda i: -scores[i])
+    return [results[i] for i in order]
+
+
 async def search(question: str, previous: str | None = None,
                  companies: list[tuple[str, str]] | None = None) -> list[dict]:
     """Top results as {title, url, content, published}; empty on any error. The freshest news
@@ -336,6 +369,7 @@ async def search(question: str, previous: str | None = None,
     market data), they are searched by name and pages about anything else are dropped."""
     outlook = is_outlook(question)
     queries = [] if companies else compared_queries(question)
+    single = False  # a comparison is interleaved on purpose, so each item keeps its share
     if companies:
         raw = await _find_companies(companies, outlook)
     elif queries:
@@ -345,6 +379,7 @@ async def search(question: str, previous: str | None = None,
         raw = list({r.get("url"): r for r in turns}.values())
     else:
         raw = await _find(await search_query(question, previous), outlook)
+        single = True
     results = []
     for r in raw:
         if r.get("url") and (r.get("content") or r.get("title")):
@@ -353,6 +388,8 @@ async def search(question: str, previous: str | None = None,
         # Spares, for the ones whose page turns out unreadable (with_pages).
         if len(results) >= (MAX_RESULTS * 2 if FETCH_PAGES else MAX_RESULTS):
             break
+    if single:
+        results = await rerank(question, results)
     return await with_pages(results)
 
 
