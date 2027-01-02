@@ -38,6 +38,10 @@ PAGE_TIMEOUT = 8
 # embedding model as the documents) before the top ones are read. false = SearXNG's order.
 RERANK = os.environ.get("WEB_SEARCH_RERANK", "true").lower() not in ("false", "0", "off", "no")
 RERANK_CHARS = 500
+# A cross-encoder (bge-reranker-large, the `reranker` service) reads the question and each result
+# together, which the embedding order below can't; empty = skip it.
+RERANKER_URL = os.environ.get("RERANKER_URL", "http://reranker:80").rstrip("/")
+RERANKER_TIMEOUT = float(os.environ.get("RERANKER_TIMEOUT", "30"))
 # A page giving less text than this (video pages, ones built by JavaScript) counts as unreadable and
 # the next result's page is used instead.
 MIN_PAGE_CHARS = 500
@@ -340,17 +344,40 @@ def _cosine(a: list[float], b: list[float]) -> float:
     return dot / norm if norm else 0.0
 
 
+async def _cross_encoder_scores(question: str, texts: list[str]) -> list[float]:
+    """The reranker service's score for each text (same order as `texts`). TEI's /rerank returns
+    [{"index": i, "score": s}, ...] best first."""
+    async with httpx.AsyncClient(timeout=RERANKER_TIMEOUT) as client:
+        response = await client.post(f"{RERANKER_URL}/rerank",
+                                     json={"query": question, "texts": texts, "truncate": True})
+        response.raise_for_status()
+    scores = [0.0] * len(texts)
+    for item in response.json():
+        scores[item["index"]] = float(item["score"])
+    return scores
+
+
 async def rerank(question: str, results: list[dict]) -> list[dict]:
-    """`results` ordered by how close each one's title and snippet are to the question, best first;
-    equal scores keep their order (freshest first). Any failure (Ollama busy or down) keeps the order
-    it came in, so a search never fails because of this."""
+    """`results` best first: by the reranker service when it answers (the question and each result's
+    title and snippet read together), else by how close their embeddings are; equal scores keep their
+    order (freshest first). Any failure keeps the order it came in, so a search never fails because
+    of this."""
     if not RERANK or len(results) < 2:
         return results
+    texts = [f"{r['title']}. {r['content'][:RERANK_CHARS]}" for r in results]
+    scores = None
+    if RERANKER_URL:
+        try:
+            scores = await _cross_encoder_scores(question, texts)
+        except Exception as exc:
+            logger.warning("reranker service skipped, using embeddings: %s", type(exc).__name__)
+    if scores is not None:
+        order = sorted(range(len(results)), key=lambda i: -scores[i])
+        return [results[i] for i in order]
     try:
         # Read here, not at import, so chat_service's embeddings can be swapped in tests.
         embeddings = chat_service._embeddings
         query = await embeddings.aembed_query(question)
-        texts = [f"{r['title']}. {r['content'][:RERANK_CHARS]}" for r in results]
         scores = [_cosine(query, v) for v in await embeddings.aembed_documents(texts)]
     except Exception as exc:
         logger.warning("web search rerank skipped: %s", type(exc).__name__)
