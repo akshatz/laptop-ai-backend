@@ -26,3 +26,7 @@ Notes for working on this area, moved from CLAUDE.md.
 ## Guardrails (2027-01-01)
 
 `guardrails.py`: `screen()` runs in `web_search.as_context`, so it covers fresh results, saved `web_pages` and the research agent; document chunks aren't screened. `redact()` runs in the log formatter (tracebacks included), on uvicorn's access-line arguments and in `tracing.add_text`. A new path that puts outside text in a prompt, or text in a log or span some other way, needs the call too.
+
+## Dated events and vague questions (2027-01-02)
+
+`chat_service.DATE_AND_VAGUE_RULES` is in both `RAG_PROMPT` and `SOURCES_ONLY_PROMPT`: an event taken from a source gets its year, and an old one is never presented as current; a news question with no place, event or date is named as vague and answered in general terms with a question back. Seen with "Why airspace is closed?", which came back with an April 2024 closure and no year. A prompt change only: re-check a few vague news questions after a model change. Not covered by a live model run yet, and `tests/backend/test_prompts.py` only checks the wording is in both prompts.
