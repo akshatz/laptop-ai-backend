@@ -831,6 +831,22 @@ services:
     volumes:
       - tailscale-state:/var/lib/tailscale
 
+  # 🥇 RERANKER: BAAI/bge-reranker-large (a cross-encoder) through HuggingFace text-embeddings-inference.
+  # laptop-backend asks it to order web search results by how well each answers the question
+  # (web_search.rerank); if it is down or still downloading the model (about 2 GB on the first
+  # start, kept in reranker-cache), it falls back to the embedding order. Not published to the host.
+  reranker:
+    image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.10@sha256:65757d88b73e0a897d63716e4069116e90789b3dd7524dab420133f175e3718f
+    container_name: laptop-reranker
+    restart: unless-stopped
+    command: ["--model-id", "${RERANKER_MODEL:-BAAI/bge-reranker-large}"]
+    mem_limit: 3g
+    cpus: 2.0
+    volumes:
+      - reranker-cache:/data
+    networks:
+      - ai-network
+
   # ⚙️ CUSTOM BACKEND CONTAINER: Your private development sandbox
   laptop-backend:
     build:
@@ -851,6 +867,8 @@ services:
       # query stay on llama3.2 (short prompts, fast and right there).
       - DEFAULT_CHAT_MODEL=gemma3:4b
       - WEB_SEARCH_DECISION_MODEL=llama3.2
+      # Cross-encoder that orders web results (the reranker service); empty = embedding order only.
+      - RERANKER_URL=${RERANKER_URL-http://reranker:80}
       # Hours a repeated question gets the stored answer again (0 = off).
       - ANSWER_REUSE_HOURS=${ANSWER_REUSE_HOURS:-24}
       # Days pages read for earlier searches are kept and searched again (0 = off).
@@ -987,6 +1005,7 @@ volumes:
   caddy-data: # Caddy's local CA + issued certs for open-webui-proxy (keep stable so devices stay trusting it)
   caddy-ca-public: # Copy of Caddy's public root cert only, mounted into open-webui (see caddy-ca-export)
   authentik-data: # authentik media/uploads
+  reranker-cache: # reranker's downloaded model, so a recreate doesn't download it again
   tailscale-state: # the tailscale container's node key, so it keeps its address across recreates
 
 networks:

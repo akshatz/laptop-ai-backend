@@ -9,17 +9,22 @@ WEB_SEARCH=auto (default) decides per question (market and organisation question
 about_market, about_organisation), `always` skips the decision, `off` disables it."""
 
 import asyncio
+import logging
 import os
 import re
 from itertools import zip_longest
 from datetime import date
 from html.parser import HTMLParser
+from urllib.parse import urlparse
 
 import httpx
 import tracing
 
+import chat_service
 import guardrails
 from chat_service import DEFAULT_CHAT_MODEL, OLLAMA_BASE_URL
+
+logger = logging.getLogger(__name__)
 
 WEB_SEARCH = os.environ.get("WEB_SEARCH", "auto").lower()
 SEARXNG_URL = os.environ.get("SEARXNG_URL", "http://searxng:8080/search")
@@ -30,6 +35,20 @@ MAX_RESULTS = int(os.environ.get("WEB_SEARCH_RESULTS", "5"))
 FETCH_PAGES = int(os.environ.get("WEB_SEARCH_FETCH_PAGES", str(MAX_RESULTS)))
 PAGE_CHARS = int(os.environ.get("WEB_SEARCH_PAGE_CHARS", "3000"))
 PAGE_TIMEOUT = 8
+# The candidates are ordered by how close their title and snippet are to the question (the same
+# embedding model as the documents) before the top ones are read. false = SearXNG's order.
+RERANK = os.environ.get("WEB_SEARCH_RERANK", "true").lower() not in ("false", "0", "off", "no")
+RERANK_CHARS = 500
+# Sites whose pages are a login wall for a fetcher (the text comes back empty, so an answer would cite
+# a source that says nothing); a result from one of them, or a subdomain, is dropped.
+BLOCKED_DOMAINS = tuple(d.strip().lower() for d in os.environ.get(
+    "WEB_SEARCH_BLOCKED_DOMAINS",
+    "instagram.com,facebook.com,fb.com,x.com,twitter.com,tiktok.com,linkedin.com,pinterest.com").split(",")
+    if d.strip())
+# A cross-encoder (bge-reranker-large, the `reranker` service) reads the question and each result
+# together, which the embedding order below can't; empty = skip it.
+RERANKER_URL = os.environ.get("RERANKER_URL", "http://reranker:80").rstrip("/")
+RERANKER_TIMEOUT = float(os.environ.get("RERANKER_TIMEOUT", "30"))
 # A page giving less text than this (video pages, ones built by JavaScript) counts as unreadable and
 # the next result's page is used instead.
 MIN_PAGE_CHARS = 500
@@ -326,6 +345,59 @@ async def _find_companies(companies: list[tuple[str, str]], outlook: bool) -> li
     return list({r.get("url"): r for r in turns}.values())
 
 
+def _blocked(url: str) -> bool:
+    host = (urlparse(url).hostname or "").lower()
+    return any(host == d or host.endswith("." + d) for d in BLOCKED_DOMAINS)
+
+
+def _cosine(a: list[float], b: list[float]) -> float:
+    dot = sum(x * y for x, y in zip(a, b))
+    norm = (sum(x * x for x in a) * sum(y * y for y in b)) ** 0.5
+    return dot / norm if norm else 0.0
+
+
+async def _cross_encoder_scores(question: str, texts: list[str]) -> list[float]:
+    """The reranker service's score for each text (same order as `texts`). TEI's /rerank returns
+    [{"index": i, "score": s}, ...] best first."""
+    async with httpx.AsyncClient(timeout=RERANKER_TIMEOUT) as client:
+        response = await client.post(f"{RERANKER_URL}/rerank",
+                                     json={"query": question, "texts": texts, "truncate": True})
+        response.raise_for_status()
+    scores = [0.0] * len(texts)
+    for item in response.json():
+        scores[item["index"]] = float(item["score"])
+    return scores
+
+
+async def rerank(question: str, results: list[dict]) -> list[dict]:
+    """`results` best first: by the reranker service when it answers (the question and each result's
+    title and snippet read together), else by how close their embeddings are; equal scores keep their
+    order (freshest first). Any failure keeps the order it came in, so a search never fails because
+    of this."""
+    if not RERANK or len(results) < 2:
+        return results
+    texts = [f"{r['title']}. {r['content'][:RERANK_CHARS]}" for r in results]
+    scores = None
+    if RERANKER_URL:
+        try:
+            scores = await _cross_encoder_scores(question, texts)
+        except Exception as exc:
+            logger.warning("reranker service skipped, using embeddings: %s", type(exc).__name__)
+    if scores is not None:
+        order = sorted(range(len(results)), key=lambda i: -scores[i])
+        return [results[i] for i in order]
+    try:
+        # Read here, not at import, so chat_service's embeddings can be swapped in tests.
+        embeddings = chat_service._embeddings
+        query = await embeddings.aembed_query(question)
+        scores = [_cosine(query, v) for v in await embeddings.aembed_documents(texts)]
+    except Exception as exc:
+        logger.warning("web search rerank skipped: %s", type(exc).__name__)
+        return results
+    order = sorted(range(len(results)), key=lambda i: -scores[i])
+    return [results[i] for i in order]
+
+
 async def search(question: str, previous: str | None = None,
                  companies: list[tuple[str, str]] | None = None) -> list[dict]:
     """Top results as {title, url, content, published}; empty on any error. The freshest news
@@ -336,6 +408,7 @@ async def search(question: str, previous: str | None = None,
     market data), they are searched by name and pages about anything else are dropped."""
     outlook = is_outlook(question)
     queries = [] if companies else compared_queries(question)
+    single = False  # a comparison is interleaved on purpose, so each item keeps its share
     if companies:
         raw = await _find_companies(companies, outlook)
     elif queries:
@@ -345,14 +418,17 @@ async def search(question: str, previous: str | None = None,
         raw = list({r.get("url"): r for r in turns}.values())
     else:
         raw = await _find(await search_query(question, previous), outlook)
+        single = True
     results = []
     for r in raw:
-        if r.get("url") and (r.get("content") or r.get("title")):
+        if r.get("url") and not _blocked(r["url"]) and (r.get("content") or r.get("title")):
             results.append({"title": r.get("title", ""), "url": r["url"], "content": r.get("content", ""),
                             "published": _day(r.get("publishedDate"))})
         # Spares, for the ones whose page turns out unreadable (with_pages).
         if len(results) >= (MAX_RESULTS * 2 if FETCH_PAGES else MAX_RESULTS):
             break
+    if single:
+        results = await rerank(question, results)
     return await with_pages(results)
 
 

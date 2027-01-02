@@ -89,6 +89,7 @@ All services share the `ai-network` Docker bridge network, orchestrated via [dev
 | `opencode` | Coding agent with a web UI (the admin's; everyone else gets their own `opencode-u<pk>` container from `provision.py`); stopped when idle (see [opencode](docs/opencode.md#opencode)) | 127.0.0.1:4096; LAN through `open-webui-proxy`, 4443 |
 | `docling` | Text extraction with OCR for documents uploaded to Open WebUI (scanned PDFs, images, tables) | (internal, 5001) |
 | `searxng` | Self-hosted metasearch engine for Open WebUI's web search | (internal, 8080) |
+| `reranker` | `BAAI/bge-reranker-large` (HuggingFace text-embeddings-inference, CPU): `laptop-backend` asks it to order web search results by how well each answers the question; downloads the model (~2 GB) on its first start, and until then the backend falls back to embedding order | (internal, 80) |
 | `milvus` + `milvus-etcd` + `milvus-minio` | Vector store for RAG document embeddings; Open WebUI uses five shared collections (multitenancy mode), and web search rows are emptied daily by `milvus/cleanup.py` (see [docs/web-search-and-rag.md](docs/web-search-and-rag.md)) | (internal, 19530) |
 | `attu` | Web UI for browsing Milvus (Attu v2.4.12, Apache-2.0; asks for Milvus's root password) | 127.0.0.1:3002; LAN through `open-webui-proxy`, 3443 (akadmin only) |
 | `openbao` | Secrets storage (Postgres creds, AppRole broker) | 8200 |

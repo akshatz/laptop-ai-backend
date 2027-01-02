@@ -16,6 +16,7 @@ from sqlalchemy.orm import aliased, defer
 import answer_chart
 import answer_reuse
 import chat_service
+import citations
 import db
 import file_text
 import market_data
@@ -860,7 +861,7 @@ async def _write_answer(chat: UserChatModel, question: str, history: list,
         except Exception:
             raise failed
 
-    return head + _without_stray_refusal(content) + tail, web_searched, web_results
+    return head + citations.repair(_without_stray_refusal(content), web_results) + tail, web_searched, web_results
 
 def _trend_and_price(market: list[dict]) -> tuple[str, str]:
     """What opens and closes an "is it going to rise" answer: the trend, and the price as the last
