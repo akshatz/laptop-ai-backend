@@ -138,7 +138,7 @@ docker compose -f devops/docker-compose.yml up -d   # start everything else
 - Market data MCP server: http://localhost:8013/mcp, with the header `Authorization: Bearer <MARKET_DATA_API_KEY>`
 - OpenObserve: http://localhost:5080 (root login from `.env`)
 - Attu (Milvus): http://localhost:3002 on this laptop, or https://`OPEN_WEBUI_HOST`:3443 from the LAN (authentik sign-in as `akadmin`); connect to `milvus:19530` as `root` with `MILVUS_ROOT_PASSWORD`
-- Custom backend API: http://localhost:8011
+- Custom backend API: http://localhost:8011 (this laptop only; other devices use the UI on 8012, which proxies `/api/`)
 - Custom frontend (React chat UI for the custom backend): http://localhost:8012
 - OpenBao UI: http://localhost:8200/ui (sign in as `bao-admin`/`bao-readonly`, or through authentik with method OIDC; the root token in `openbao/keys.json` is for emergencies)
 - Passbolt (opt-in: `docker compose -f devops/docker-compose.yml --profile passbolt up -d passbolt`): https://localhost:8443 (self-signed cert; see [PASSBOLT.md](PASSBOLT.md) for one-time admin registration)
