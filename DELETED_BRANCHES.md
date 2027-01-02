@@ -198,6 +198,7 @@ For a branch with two PRs, the last commit belongs to the later one.
 | `docs/readme-license` | `273f045c0916ce59c4dda83cc6bde2be14dabf46` | #184 | 2027-01-01 | 2027-01-01 | README: a personal project, independent of any employer |
 | `docs/licenses` | `afded923178df07be7f579c16f8144537b149f73` | #185 | 2027-01-01 | 2027-01-01 | docs: licenses of what the stack uses, and what needs attention before it is a product |
 | `feat/tailscale-opt-in` | `e3f07ec7fd8f858a46682de41aa59e6eaea5ade1` | #192 | 2027-01-02 | 2027-01-02 | Tailscale opt-in through .env, plus wifi section in the family guide |
+| `fix/dated-events-vague-questions` | `392f554084724768374a731d70bc522b0f52e5e9` | #193 | 2027-01-02 | 2027-01-02 | Prompts: give the year of sourced events and name vague news questions |
 <!-- deleted-branches:end -->
 
 ## Updating this list
