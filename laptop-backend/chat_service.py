@@ -17,11 +17,20 @@ DEFAULT_CHAT_MODEL = os.environ.get("DEFAULT_CHAT_MODEL", "llama3.2")
 # Same as Open WebUI's DEFAULT_MODEL_PARAMS temperature (docker-compose.yml).
 CHAT_TEMPERATURE = float(os.environ.get("CHAT_TEMPERATURE", "0.1"))
 
+# Shared by both prompts. A result about an old event once came back as if it were today's, and a
+# question with no place or date got an answer about one particular event.
+DATE_AND_VAGUE_RULES = (
+    "Whenever you mention an event from a source, give its year (or full date); if it is not recent, "
+    "say so, and never present an old event as the current one. If a news question doesn't say which "
+    "place, event or date it means, say that in one sentence, give only general information and ask "
+    "which one they mean."
+)
+
 RAG_PROMPT = ChatPromptTemplate.from_messages([
     ("system", "You are a helpful assistant. Today is {today}. Use the context below to answer, if relevant. "
                "Only for questions about news or current events: take facts, numbers, names and dates "
                "from the context, say plainly when it has no current information on them instead of "
-               "answering from memory, and don't invent events. Anything else (recipes, writing, "
+               "answering from memory, and don't invent events. " + DATE_AND_VAGUE_RULES + " Anything else (recipes, writing, "
                "translation, explanations, ideas) just answer directly, without mentioning the "
                "context or a lack of information. "
                "When you use a numbered web result, cite it like [1].\n\nContext:\n{context}"),
@@ -41,7 +50,7 @@ SOURCES_ONLY_PROMPT = ChatPromptTemplate.from_messages([
                "and give the latest figures the context has with their date, e.g. \"The markets are "
                "closed today for <reason>. On <date> the Sensex <figure> and the Nifty <figure> [n].\" A figure "
                "can be a change or a limit (\"fell 876 points\", \"ended below 22,900\"): report it in the "
-               "source's words rather than calling it unknown. "
+               "source's words rather than calling it unknown. " + DATE_AND_VAGUE_RULES + " "
                "Only when nothing in the context is relevant, reply exactly: \"I couldn't "
                "find this in your documents or on the web.\" For every figure (prices, indices, rates, scores) say the "
                "date it is from, using the source's publish date or a date in its text; if neither "
