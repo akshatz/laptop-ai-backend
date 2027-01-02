@@ -200,6 +200,7 @@ For a branch with two PRs, the last commit belongs to the later one.
 | `feat/tailscale-opt-in` | `e3f07ec7fd8f858a46682de41aa59e6eaea5ade1` | #192 | 2027-01-02 | 2027-01-02 | Tailscale opt-in through .env, plus wifi section in the family guide |
 | `fix/dated-events-vague-questions` | `392f554084724768374a731d70bc522b0f52e5e9` | #193 | 2027-01-02 | 2027-01-02 | Prompts: give the year of sourced events and name vague news questions |
 | `fix/backend-port-localhost` | `c8b422b70e643d351a50812cd000bbbada73e7e1` | #194 | 2027-01-02 | 2027-01-02 | Publish laptop-backend's port 8011 on localhost only |
+| `feat/source-dates-in-sources-list` | `b2e30391058f6b541fad19cb015579594c3bdae9` | #195 | 2027-01-02 | 2027-01-02 | Show each web source's publish date in the Sources list |
 <!-- deleted-branches:end -->
 
 ## Updating this list
