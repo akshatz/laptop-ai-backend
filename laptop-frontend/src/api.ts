@@ -42,6 +42,7 @@ export interface SearchResult {
 export interface WebSource {
   title: string;
   url: string;
+  published?: string;
 }
 
 export type ChartRange = '1d' | '5d' | '1mo' | '3mo' | '6mo' | 'ytd' | '1y' | '5y';

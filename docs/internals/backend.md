@@ -30,3 +30,7 @@ Notes for working on this area, moved from CLAUDE.md.
 ## Dated events and vague questions (2027-01-02)
 
 `chat_service.DATE_AND_VAGUE_RULES` is in both `RAG_PROMPT` and `SOURCES_ONLY_PROMPT`: an event taken from a source gets its year, and an old one is never presented as current; a news question with no place, event or date is named as vague and answered in general terms with a question back. Seen with "Why airspace is closed?", which came back with an April 2024 closure and no year. A prompt change only: re-check a few vague news questions after a model change. Not covered by a live model run yet, and `tests/backend/test_prompts.py` only checks the wording is in both prompts.
+
+## Publish dates in the Sources list (2027-01-02)
+
+A prompt rule alone didn't make the model write the year of an old event (it had the date in its context and ignored it), so the date is shown by the code: `web_sources` keeps `published` (YYYY-MM-DD) when the search result or the page gave one, `WebSource` leaves the field out of the response when unknown, and `ChatScreen.tsx` prints it in the "Web sources" row and in the copied "Sources:" list. Not stored for answers saved before this change. The pytest case in `test_chats.py` hasn't run (no `TEST_DATABASE_URL` here).

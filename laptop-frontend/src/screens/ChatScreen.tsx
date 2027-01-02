@@ -506,7 +506,7 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
   // Questions copy as typed; answers with their web sources as a numbered list.
   async function copyMessage(m: Shown, index: number) {
     const sources = m.role === 'assistant' && m.web_sources?.length
-      ? '\n\nSources:\n' + m.web_sources.map((s, j) => `[${j + 1}] ${s.title ? s.title + ' – ' : ''}${s.url}`).join('\n')
+      ? '\n\nSources:\n' + m.web_sources.map((s, j) => `[${j + 1}] ${s.title ? s.title + ' – ' : ''}${s.published ? `(published ${s.published}) ` : ''}${s.url}`).join('\n')
       : '';
     if (await copyText(m.content + sources)) {
       setCopied(index);
@@ -899,7 +899,7 @@ export default function ChatScreen({ user, notice, onSignOut, onSessionExpired }
                       <div className="sources">
                         🔎 Web sources:{' '}
                         {m.web_sources.map((s, j) => (
-                          <a key={s.url} href={s.url} target="_blank" rel="noreferrer" title={s.url}>[{j + 1}] {s.title || s.url}</a>
+                          <a key={s.url} href={s.url} target="_blank" rel="noreferrer" title={s.published ? `${s.url} (published ${s.published})` : s.url}>[{j + 1}] {s.title || s.url}{s.published ? ` (${s.published})` : ''}</a>
                         ))}
                       </div>
                     )}

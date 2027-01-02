@@ -2,7 +2,7 @@ import os
 import uuid
 from datetime import date, datetime
 from typing import List, Literal, Optional
-from pydantic import BaseModel, EmailStr, Field, computed_field, field_validator
+from pydantic import BaseModel, EmailStr, Field, computed_field, field_validator, model_serializer
 
 import chart_figures
 from answer_chart import chart_data
@@ -178,6 +178,15 @@ class UsageReport(BaseModel):
 class WebSource(BaseModel):
     title: str
     url: str
+    # YYYY-MM-DD when the search result or the page gave one; left out of the response otherwise.
+    published: Optional[str] = None
+
+    @model_serializer(mode="wrap")
+    def _leave_out_unknown_date(self, handler):
+        data = handler(self)
+        if data.get("published") is None:
+            data.pop("published", None)
+        return data
 
 class AnswerVersion(BaseModel):
     # The question it answered, when that was edited afterwards.
